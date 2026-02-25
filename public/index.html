@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YouTube视频下载器</title>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+    <style>
+        :root {
+            --md-sys-color-primary: #D0BCFF;
+            --md-sys-color-on-primary: #381E72;
+            --md-sys-color-primary-container: #4F378B;
+            --md-sys-color-on-primary-container: #EADDFF;
+            --md-sys-color-secondary: #CCC2DC;
+            --md-sys-color-on-secondary: #332D41;
+            --md-sys-color-secondary-container: #4A4458;
+            --md-sys-color-on-secondary-container: #E8DEF8;
+            --md-sys-color-tertiary: #EFB8C8;
+            --md-sys-color-on-tertiary: #492532;
+            --md-sys-color-tertiary-container: #633B48;
+            --md-sys-color-on-tertiary-container: #FFD8E4;
+            --md-sys-color-error: #F2B8B5;
+            --md-sys-color-on-error: #601410;
+            --md-sys-color-error-container: #8C1D18;
+            --md-sys-color-on-error-container: #F9DEDC;
+            --md-sys-color-background: #1C1B1F;
+            --md-sys-color-on-background: #E6E1E5;
+            --md-sys-color-surface: #1C1B1F;
+            --md-sys-color-on-surface: #E6E1E5;
+            --md-sys-color-surface-variant: #49454F;
+            --md-sys-color-on-surface-variant: #CAC4D0;
+            --md-sys-color-outline: #938F99;
+            --md-sys-color-outline-variant: #49454F;
+            --md-sys-color-surface-container: #211F26;
+            --md-sys-color-surface-container-high: #2B2930;
+            --md-sys-color-surface-container-highest: #36343B;
+            --md-sys-color-inverse-surface: #E6E1E5;
+            --md-sys-color-inverse-on-surface: #313033;
+            --md-sys-color-inverse-primary: #6750A4;
+            --md-sys-shape-corner-small: 8px;
+            --md-sys-shape-corner-medium: 12px;
+            --md-sys-shape-corner-large: 16px;
+            --md-sys-shape-corner-extra-large: 28px;
+            --md-sys-elevation-1: 0 1px 2px rgba(0,0,0,0.3), 0 1px 3px 1px rgba(0,0,0,0.15);
+            --md-sys-elevation-2: 0 1px 2px rgba(0,0,0,0.3), 0 2px 6px 2px rgba(0,0,0,0.15);
+            --md-sys-elevation-3: 0 4px 8px 3px rgba(0,0,0,0.15), 0 1px 3px rgba(0,0,0,0.3);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Roboto', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--md-sys-color-background);
+            color: var(--md-sys-color-on-background);
+            min-height: 100vh;
+            padding: 24px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 24px;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-icon {
+            width: 48px;
+            height: 48px;
+            background: #FF0000;
+            border-radius: var(--md-sys-shape-corner-medium);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .logo-icon::after {
+            content: '';
+            border-left: 14px solid white;
+            border-top: 9px solid transparent;
+            border-bottom: 9px solid transparent;
+            margin-left: 4px;
+        }
+
+        .logo h1 {
+            font-size: 24px;
+            font-weight: 500;
+            color: var(--md-sys-color-on-background);
+        }
+
+        .settings-btn {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            border: none;
+            background: transparent;
+            color: var(--md-sys-color-on-surface-variant);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s;
+        }
+
+        .settings-btn:hover {
+            background: var(--md-sys-color-surface-variant);
+        }
+
+        .card {
+            background: var(--md-sys-color-surface-container);
+            border-radius: var(--md-sys-shape-corner-large);
+            padding: 24px;
+            margin-bottom: 16px;
+        }
+
+        .input-section {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .text-field {
+            position: relative;
+        }
+
+        .text-field textarea {
+            width: 100%;
+            min-height: 120px;
+            padding: 16px;
+            background: var(--md-sys-color-surface-container-highest);
+            border: 1px solid var(--md-sys-color-outline-variant);
+            border-radius: var(--md-sys-shape-corner-medium);
+            color: var(--md-sys-color-on-surface);
+            font-size: 16px;
+            font-family: inherit;
+            resize: vertical;
+            transition: border-color 0.2s;
+        }
+
+        .text-field textarea:focus {
+            outline: none;
+            border-color: var(--md-sys-color-primary);
+        }
+
+        .text-field textarea::placeholder {
+            color: var(--md-sys-color-on-surface-variant);
+        }
+
+        .text-field label {
+            position: absolute;
+            top: -8px;
+            left: 12px;
+            background: var(--md-sys-color-surface-container);
+            padding: 0 8px;
+            font-size: 12px;
+            color: var(--md-sys-color-primary);
+            font-weight: 500;
+        }
+
+        .link-count {
+            font-size: 12px;
+            color: var(--md-sys-color-on-surface-variant);
+            margin-top: 4px;
+        }
+
+        .actions {
+            display: flex;
+            gap: 12px;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 12px 24px;
+            border-radius: 100px;
+            border: none;
+            font-size: 14px;
+            font-weight: 500;
+            font-family: inherit;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-filled {
+            background: var(--md-sys-color-primary);
+            color: var(--md-sys-color-on-primary);
+        }
+
+        .btn-filled:hover {
+            box-shadow: var(--md-sys-elevation-1);
+        }
+
+        .btn-filled:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-tonal {
+            background: var(--md-sys-color-secondary-container);
+            color: var(--md-sys-color-on-secondary-container);
+        }
+
+        .btn-tonal:hover {
+            box-shadow: var(--md-sys-elevation-1);
+        }
+
+        .btn-text {
+            background: transparent;
+            color: var(--md-sys-color-primary);
+        }
+
+        .btn-text:hover {
+            background: rgba(208, 188, 255, 0.08);
+        }
+
+        .download-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .download-item {
+            background: var(--md-sys-color-surface-container-high);
+            border-radius: var(--md-sys-shape-corner-medium);
+            padding: 16px;
+            display: flex;
+            gap: 16px;
+            align-items: flex-start;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .download-item.completed {
+            border-left: 3px solid #4CAF50;
+        }
+
+        .download-item.error {
+            border-left: 3px solid var(--md-sys-color-error);
+        }
+
+        .download-item.downloading {
+            border-left: 3px solid var(--md-sys-color-primary);
+        }
+
+        .download-item.duplicate {
+            border-left: 3px solid var(--md-sys-color-outline);
+            opacity: 0.7;
+        }
+
+        .download-item.ready {
+            border-left: 3px solid #4CAF50;
+        }
+
+        .thumbnail {
+            width: 120px;
+            height: 68px;
+            border-radius: var(--md-sys-shape-corner-small);
+            object-fit: cover;
+            flex-shrink: 0;
+        }
+
+        .download-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .download-title {
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--md-sys-color-on-surface);
+            margin-bottom: 4px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .download-meta {
+            font-size: 12px;
+            color: var(--md-sys-color-on-surface-variant);
+            margin-bottom: 8px;
+        }
+
+        .download-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 12px;
+            padding: 4px 12px;
+            border-radius: 100px;
+        }
+
+        .download-status.success {
+            background: rgba(76, 175, 80, 0.2);
+            color: #81C784;
+        }
+
+        .download-status.error {
+            background: rgba(242, 184, 181, 0.2);
+            color: var(--md-sys-color-error);
+        }
+
+        .download-status.pending {
+            background: rgba(208, 188, 255, 0.2);
+            color: var(--md-sys-color-primary);
+        }
+
+        .download-status.duplicate {
+            background: var(--md-sys-color-surface-variant);
+            color: var(--md-sys-color-on-surface-variant);
+        }
+
+        .download-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .btn-download-small {
+            padding: 8px 16px;
+            font-size: 12px;
+            background: var(--md-sys-color-primary);
+            color: var(--md-sys-color-on-primary);
+            border: none;
+            border-radius: 100px;
+            cursor: pointer;
+            font-family: inherit;
+            font-weight: 500;
+            text-decoration: none;
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        .btn-download-small:hover {
+            box-shadow: var(--md-sys-elevation-1);
+        }
+
+        .btn-download-small:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .progress-bar-container {
+            width: 100%;
+            height: 4px;
+            background: var(--md-sys-color-surface-variant);
+            border-radius: 2px;
+            margin-top: 8px;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: var(--md-sys-color-primary);
+            border-radius: 2px;
+            transition: width 0.3s ease;
+        }
+
+        .progress-text {
+            font-size: 11px;
+            color: var(--md-sys-color-on-surface-variant);
+            margin-top: 4px;
+        }
+
+        .snackbar {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: var(--md-sys-color-inverse-surface);
+            color: var(--md-sys-color-inverse-on-surface);
+            padding: 14px 16px;
+            border-radius: var(--md-sys-shape-corner-small);
+            box-shadow: var(--md-sys-elevation-3);
+            opacity: 0;
+            transition: all 0.3s;
+            z-index: 1000;
+        }
+
+        .snackbar.active {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+
+        .dialog-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .dialog-overlay.active {
+            display: flex;
+        }
+
+        .dialog {
+            background: var(--md-sys-color-surface-container-high);
+            border-radius: var(--md-sys-shape-corner-extra-large);
+            padding: 24px;
+            width: 90%;
+            max-width: 400px;
+        }
+
+        .dialog-title {
+            font-size: 24px;
+            font-weight: 500;
+            margin-bottom: 16px;
+            color: var(--md-sys-color-on-surface);
+        }
+
+        .dialog-content {
+            margin-bottom: 24px;
+        }
+
+        .setting-item {
+            margin-bottom: 20px;
+        }
+
+        .setting-item label {
+            display: block;
+            font-size: 14px;
+            color: var(--md-sys-color-on-surface-variant);
+            margin-bottom: 8px;
+        }
+
+        .setting-item select {
+            width: 100%;
+            padding: 12px 16px;
+            background: var(--md-sys-color-surface-container-highest);
+            border: 1px solid var(--md-sys-color-outline-variant);
+            border-radius: var(--md-sys-shape-corner-small);
+            color: var(--md-sys-color-on-surface);
+            font-size: 16px;
+            font-family: inherit;
+            cursor: pointer;
+        }
+
+        .setting-item select:focus {
+            outline: none;
+            border-color: var(--md-sys-color-primary);
+        }
+
+        .dialog-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+
+        .tips {
+            background: var(--md-sys-color-surface-container);
+            border-radius: var(--md-sys-shape-corner-large);
+            padding: 20px;
+        }
+
+        .tips h3 {
+            font-size: 16px;
+            font-weight: 500;
+            margin-bottom: 12px;
+            color: var(--md-sys-color-on-surface);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .tips ul {
+            list-style: none;
+            font-size: 14px;
+            color: var(--md-sys-color-on-surface-variant);
+        }
+
+        .tips li {
+            padding: 8px 0;
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+        }
+
+        .tips li::before {
+            content: '•';
+            color: var(--md-sys-color-primary);
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .downloading .progress-bar {
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 16px;
+            }
+
+            .header {
+                flex-direction: column;
+                gap: 16px;
+                text-align: center;
+            }
+
+            .actions {
+                flex-direction: column;
+            }
+
+            .btn {
+                width: 100%;
+            }
+
+            .download-item {
+                flex-direction: column;
+            }
+
+            .thumbnail {
+                width: 100%;
+                height: auto;
+                aspect-ratio: 16/9;
+            }
+
+            .download-actions {
+                flex-direction: row;
+                width: 100%;
+            }
+
+            .btn-download-small {
+                flex: 1;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="logo">
+                <div class="logo-icon"></div>
+                <h1>YouTube视频下载器</h1>
+            </div>
+            <button class="settings-btn" onclick="openSettings()">
+                <span class="material-icons-round">settings</span>
+            </button>
+        </div>
+
+        <div class="card">
+            <div class="input-section">
+                <div class="text-field">
+                    <label>视频链接（支持多个链接，每行一个）</label>
+                    <textarea id="urlInput" placeholder="粘贴YouTube视频链接...&#10;&#10;支持批量下载，每行一个链接&#10;重复链接会自动跳过"></textarea>
+                    <div class="link-count" id="linkCount"></div>
+                </div>
+                <div class="actions">
+                    <button class="btn btn-filled" id="downloadBtn" onclick="startDownload()">
+                        <span class="material-icons-round">download</span>
+                        开始下载
+                    </button>
+                    <button class="btn btn-tonal" onclick="clearAll()">
+                        <span class="material-icons-round">delete_outline</span>
+                        清空
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="card" id="downloadList" style="display: none;">
+            <div class="download-list" id="downloadListContent"></div>
+        </div>
+
+        <div class="tips">
+            <h3>
+                <span class="material-icons-round">info</span>
+                使用说明
+            </h3>
+            <ul>
+                <li>粘贴链接后按回车或点击"开始下载"开始下载</li>
+                <li>支持批量下载，每行一个链接，重复链接自动跳过</li>
+                <li>默认下载最高画质，可在设置中修改默认清晰度</li>
+                <li>支持普通视频和Shorts短视频</li>
+                <li>下载完成后会自动弹出浏览器下载窗口</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="snackbar" id="snackbar"></div>
+
+    <div class="dialog-overlay" id="settingsDialog">
+        <div class="dialog">
+            <h2 class="dialog-title">设置</h2>
+            <div class="dialog-content">
+                <div class="setting-item">
+                    <label>默认下载清晰度</label>
+                    <select id="defaultQuality">
+                        <option value="highest">最高画质（推荐）</option>
+                        <option value="1080p">1080p</option>
+                        <option value="720p">720p</option>
+                        <option value="480p">480p</option>
+                        <option value="360p">360p</option>
+                        <option value="audio">仅音频</option>
+                    </select>
+                </div>
+            </div>
+            <div class="dialog-actions">
+                <button class="btn btn-text" onclick="closeSettings()">取消</button>
+                <button class="btn btn-filled" onclick="saveSettings()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let settings = {
+            defaultQuality: 'highest'
+        };
+
+        let downloadQueue = [];
+        let downloadedUrls = new Set();
+        let progressListeners = new Map();
+
+        function loadSettings() {
+            const saved = localStorage.getItem('yt-downloader-settings');
+            if (saved) {
+                settings = JSON.parse(saved);
+                document.getElementById('defaultQuality').value = settings.defaultQuality;
+            }
+        }
+
+        function saveSettings() {
+            settings.defaultQuality = document.getElementById('defaultQuality').value;
+            localStorage.setItem('yt-downloader-settings', JSON.stringify(settings));
+            closeSettings();
+            showSnackbar('设置已保存');
+        }
+
+        function openSettings() {
+            document.getElementById('settingsDialog').classList.add('active');
+        }
+
+        function closeSettings() {
+            document.getElementById('settingsDialog').classList.remove('active');
+        }
+
+        function showSnackbar(message) {
+            const snackbar = document.getElementById('snackbar');
+            snackbar.textContent = message;
+            snackbar.classList.add('active');
+            setTimeout(() => {
+                snackbar.classList.remove('active');
+            }, 3000);
+        }
+
+        function extractUrls(text) {
+            const urlPattern = /(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/g;
+            const urls = [];
+            let match;
+            while ((match = urlPattern.exec(text)) !== null) {
+                const fullUrl = match[0];
+                if (!urls.includes(fullUrl)) {
+                    urls.push(fullUrl);
+                }
+            }
+            return urls;
+        }
+
+        function updateLinkCount() {
+            const text = document.getElementById('urlInput').value;
+            const urls = extractUrls(text);
+            const countEl = document.getElementById('linkCount');
+            if (urls.length > 0) {
+                countEl.textContent = `已识别 ${urls.length} 个链接`;
+            } else {
+                countEl.textContent = '';
+            }
+        }
+
+        function formatDuration(seconds) {
+            const h = Math.floor(seconds / 3600);
+            const m = Math.floor((seconds % 3600) / 60);
+            const s = Math.floor(seconds % 60);
+            if (h > 0) {
+                return `${h}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+            }
+            return `${m}:${s.toString().padStart(2, '0')}`;
+        }
+
+        function formatFileSize(bytes) {
+            if (!bytes) return '未知大小';
+            const gb = bytes / (1024 * 1024 * 1024);
+            const mb = bytes / (1024 * 1024);
+            const kb = bytes / 1024;
+            if (gb >= 1) return gb.toFixed(2) + ' GB';
+            if (mb >= 1) return mb.toFixed(2) + ' MB';
+            return kb.toFixed(2) + ' KB';
+        }
+
+        function getVideoId(url) {
+            const match = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+            return match ? match[1] : null;
+        }
+
+        function generateId() {
+            return Math.random().toString(36).substring(2, 10);
+        }
+
+        async function fetchVideoInfo(url) {
+            const response = await fetch(`/api/info?url=${encodeURIComponent(url)}`);
+            const data = await response.json();
+            if (!response.ok) {
+                throw new Error(data.error || '获取视频信息失败');
+            }
+            return data;
+        }
+
+        function getBestFormat(formats, quality) {
+            if (quality === 'audio') {
+                return formats.audioFormats && formats.audioFormats.length > 0 
+                    ? formats.audioFormats[0] 
+                    : null;
+            }
+
+            if (!formats.formats || formats.formats.length === 0) {
+                return null;
+            }
+
+            if (quality === 'highest') {
+                return formats.formats[0];
+            }
+
+            const targetHeight = parseInt(quality);
+            const matching = formats.formats.filter(f => f.quality <= targetHeight);
+            return matching.length > 0 ? matching[0] : formats.formats[formats.formats.length - 1];
+        }
+
+        function subscribeProgress(id, item) {
+            const eventSource = new EventSource(`/api/progress/${id}`);
+            
+            eventSource.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                item.progress = data.progress || 0;
+                item.progressMessage = data.message || '';
+                item.status = data.status;
+                
+                if (data.status === 'ready') {
+                    item.downloadUrl = data.downloadUrl;
+                    item.filename = data.filename;
+                    triggerBrowserDownload(data.downloadUrl);
+                }
+                
+                renderDownloadList();
+                
+                if (data.status === 'ready' || data.status === 'error') {
+                    eventSource.close();
+                    progressListeners.delete(id);
+                }
+            };
+            
+            eventSource.onerror = () => {
+                eventSource.close();
+                progressListeners.delete(id);
+            };
+            
+            progressListeners.set(id, eventSource);
+        }
+
+        function triggerBrowserDownload(url) {
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = '';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }
+
+        function startServerDownload(item) {
+            const id = generateId();
+            item.downloadId = id;
+            item.status = 'downloading';
+            item.progress = 0;
+            item.progressMessage = '准备下载...';
+            
+            const downloadUrl = `/api/download?url=${encodeURIComponent(item.url)}&format=${item.format.format_id}&id=${id}`;
+            
+            subscribeProgress(id, item);
+            
+            fetch(downloadUrl).catch(err => {
+                console.error('Download error:', err);
+                item.status = 'error';
+                item.error = '下载失败';
+                renderDownloadList();
+            });
+        }
+
+        function renderDownloadList() {
+            const container = document.getElementById('downloadListContent');
+            const listEl = document.getElementById('downloadList');
+            
+            if (downloadQueue.length === 0) {
+                listEl.style.display = 'none';
+                return;
+            }
+
+            listEl.style.display = 'block';
+            container.innerHTML = '';
+
+            downloadQueue.forEach((item) => {
+                const div = document.createElement('div');
+                div.className = `download-item ${item.status}`;
+                
+                let statusHtml = '';
+                let progressHtml = '';
+                
+                if (item.status === 'pending') {
+                    statusHtml = '<span class="download-status pending">等待下载</span>';
+                } else if (item.status === 'downloading' || item.status === 'preparing' || item.status === 'merging') {
+                    statusHtml = `<span class="download-status pending">${item.progressMessage || '下载中...'}</span>`;
+                    progressHtml = `
+                        <div class="progress-bar-container">
+                            <div class="progress-bar" style="width: ${item.progress || 0}%"></div>
+                        </div>
+                        <div class="progress-text">${item.progress || 0}%</div>
+                    `;
+                } else if (item.status === 'ready') {
+                    statusHtml = '<span class="download-status success">✓ 准备就绪</span>';
+                } else if (item.status === 'completed') {
+                    statusHtml = '<span class="download-status success">✓ 下载完成</span>';
+                } else if (item.status === 'duplicate') {
+                    statusHtml = '<span class="download-status duplicate">已跳过（重复）</span>';
+                } else if (item.status === 'error') {
+                    statusHtml = `<span class="download-status error">✗ ${item.error || '下载失败'}</span>`;
+                }
+
+                let actionHtml = '';
+                if (item.status === 'ready' && item.downloadUrl) {
+                    actionHtml = `<button class="btn-download-small" onclick="triggerBrowserDownload('${item.downloadUrl}')">
+                        保存文件
+                    </button>`;
+                } else if (item.info && item.format && item.status === 'pending') {
+                    actionHtml = `<button class="btn-download-small" onclick="startServerDownload(window.downloadQueue.find(i => i.url === '${item.url}'))">
+                        下载 ${item.format.resolution || '音频'}
+                    </button>`;
+                }
+
+                div.innerHTML = `
+                    <img class="thumbnail" src="${item.info?.thumbnail || ''}" alt="">
+                    <div class="download-info">
+                        <div class="download-title">${item.info?.title || item.url}</div>
+                        <div class="download-meta">
+                            ${item.info ? `${formatDuration(item.info.duration)} · ${item.info.uploader || '未知'}` : ''}
+                        </div>
+                        ${statusHtml}
+                        ${progressHtml}
+                    </div>
+                    <div class="download-actions">
+                        ${actionHtml}
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        async function startDownload() {
+            const text = document.getElementById('urlInput').value;
+            const urls = extractUrls(text);
+
+            if (urls.length === 0) {
+                showSnackbar('请输入有效的YouTube链接');
+                return;
+            }
+
+            const btn = document.getElementById('downloadBtn');
+            btn.disabled = true;
+
+            downloadQueue = [];
+            downloadedUrls.clear();
+
+            for (let i = 0; i < urls.length; i++) {
+                const url = urls[i];
+                const videoId = getVideoId(url);
+                
+                const item = {
+                    url: url,
+                    videoId: videoId,
+                    status: 'pending',
+                    info: null,
+                    format: null,
+                    progress: 0,
+                    progressMessage: ''
+                };
+
+                if (downloadedUrls.has(videoId)) {
+                    item.status = 'duplicate';
+                    downloadQueue.push(item);
+                    renderDownloadList();
+                    continue;
+                }
+
+                try {
+                    downloadQueue.push(item);
+                    renderDownloadList();
+
+                    const info = await fetchVideoInfo(url);
+                    item.info = info;
+                    item.format = getBestFormat(info, settings.defaultQuality);
+                    downloadedUrls.add(videoId);
+                    
+                    startServerDownload(item);
+                    renderDownloadList();
+                    
+                } catch (err) {
+                    item.status = 'error';
+                    item.error = err.message;
+                    renderDownloadList();
+                }
+            }
+
+            btn.disabled = false;
+        }
+
+        function clearAll() {
+            progressListeners.forEach((es) => es.close());
+            progressListeners.clear();
+            
+            document.getElementById('urlInput').value = '';
+            document.getElementById('linkCount').textContent = '';
+            downloadQueue = [];
+            downloadedUrls.clear();
+            renderDownloadList();
+            showSnackbar('已清空');
+        }
+
+        window.downloadQueue = downloadQueue;
+
+        document.getElementById('urlInput').addEventListener('input', updateLinkCount);
+
+        document.getElementById('urlInput').addEventListener('paste', () => {
+            setTimeout(updateLinkCount, 100);
+        });
+
+        document.getElementById('urlInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                startDownload();
+            }
+        });
+
+        document.getElementById('settingsDialog').addEventListener('click', (e) => {
+            if (e.target.id === 'settingsDialog') {
+                closeSettings();
+            }
+        });
+
+        loadSettings();
+    </script>
+</body>
+</html>
