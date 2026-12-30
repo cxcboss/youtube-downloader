@@ -1,99 +1,34 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="color-scheme" content="dark">
-    <meta name="referrer" content="no-referrer">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https: http://127.0.0.1:* http://localhost:*; media-src 'self' blob:; base-uri 'none'; object-src 'none'; form-action 'none'">
-    <title>视频下载器</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23ff0000'/%3E%3Cpath d='M26 18l21 14-21 14z' fill='white'/%3E%3C/svg%3E">
-    <link rel="stylesheet" href="style.css">
-    <script defer src="core.js"></script>
-    <script defer src="app.js"></script>
-</head>
-<body>
-    <div class="container">
-        <div class="header">
-            <div class="logo">
-                <div class="logo-icon" aria-hidden="true"></div>
-                <h1>视频下载器</h1>
-            </div>
-            <button class="settings-btn" id="settingsBtn" type="button" aria-label="设置" title="设置">
-                <span class="material-icons-round" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M19.43 12.98a8 8 0 0 0 .05-1l-.05-.96 2.11-1.65a.5.5 0 0 0 .12-.64l-2-3.46a.5.5 0 0 0-.61-.22l-2.49 1a7.5 7.5 0 0 0-1.69-.98l-.38-2.65A.49.49 0 0 0 14 2h-4a.49.49 0 0 0-.49.42l-.38 2.65c-.61.24-1.17.57-1.69.98l-2.49-1a.5.5 0 0 0-.61.22l-2 3.46a.5.5 0 0 0 .12.64l2.11 1.65-.05.98.05.98-2.11 1.65a.5.5 0 0 0-.12.64l2 3.46c.12.22.38.31.61.22l2.49-1c.52.41 1.08.74 1.69.98l.38 2.65c.04.24.24.42.49.42h4c.25 0 .45-.18.49-.42l.38-2.65c.61-.24 1.17-.57 1.69-.98l2.49 1c.23.09.49 0 .61-.22l2-3.46a.5.5 0 0 0-.12-.64l-2.11-1.65ZM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z"/></svg></span>
-            </button>
-        </div>
-        <div class="card">
-            <div class="input-section">
-                <div class="text-field">
-                    <label for="urlInput">视频链接（支持多个链接，每行一个）</label>
-                    <textarea id="urlInput" placeholder="粘贴视频链接或分享文案…&#10;&#10;支持批量下载，每行一个链接&#10;重复链接会自动跳过"></textarea>
-                    <div class="link-count" id="linkCount" aria-live="polite"></div>
-                </div>
-                <div class="actions">
-                    <button class="btn btn-filled" id="downloadBtn" type="button">
-                        <span class="material-icons-round" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7ZM5 18v2h14v-2H5Z"/></svg></span>开始下载
-                    </button>
-                    <button class="btn btn-tonal" id="clearButton" type="button">
-                        <span class="material-icons-round" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12Zm2-10h8v10H8V9Zm7.5-5-1-1h-5l-1 1H5v2h14V4Z"/></svg></span>清空
-                    </button>
-                </div>
-            </div>
-        </div>
-        <div class="card" id="downloadList" hidden>
-            <div class="download-list" id="downloadListContent" aria-live="polite"></div>
-        </div>
-        <div class="tips">
-            <p class="tip-line">支持抖音、X、TikTok、YouTube、哔哩哔哩。</p>
-            <p class="tip-line">默认最高可用画质，回车开始下载，Shift + Enter 换行。</p>
-        </div>
-    </div>
-    <div class="snackbar" id="snackbar" role="status"></div>
-    <dialog class="dialog" id="settingsDialog" aria-labelledby="settingsTitle">
-        <h2 class="dialog-title" id="settingsTitle">设置</h2>
-        <div class="dialog-content">
-            <div class="setting-item">
-                <label for="defaultQuality">默认下载清晰度</label>
-                <select id="defaultQuality">
-                    <option value="best" selected>最高画质（推荐）</option>
-                    <option value="2160">4K 2160p 及以下</option><option value="1440">2K 1440p 及以下</option>
-                    <option value="1080">1080p 及以下</option><option value="720">720p 及以下</option>
-                    <option value="480">480p 及以下</option><option value="360">360p 及以下</option>
-                </select>
-            </div>
-            <div class="setting-item">
-                <label for="downloadMethod">下载方式</label>
-                <select id="downloadMethod">
-                    <option value="auto" selected>自动选择（推荐）</option>
-                    <option value="direct">浏览器直下 · 视频文件</option>
-                    <option value="local">平台下载</option>
-                    <option value="compatible">兼容下载（FFmpeg）</option>
-                    <option value="official">官方保存 · 原平台入口</option>
-                </select>
-            </div>
-            <div class="setting-item">
-                <label for="audioMode">音频</label>
-                <select id="audioMode">
-                    <option value="silent" selected>独立视频流（默认无音轨）</option>
-                    <option value="original">保留已获授权的原声</option>
-                </select>
-            </div>
-            <details class="engine-details" id="engineDetails">
-                <summary>下载器说明</summary>
-                <p id="engineMessage" aria-live="polite">直接视频文件可在网页保存；平台视频使用原版同源下载服务。</p>
-                <p id="connectionText" hidden></p>
-                <details id="helpDetails"><summary>安装与帮助</summary>
-                    <p>原项目的下载、解析和合成都由运行中的 Node.js 服务完成。安装 Node.js 20+、<a href="https://github.com/yt-dlp/yt-dlp#installation" target="_blank" rel="noopener noreferrer">yt-dlp</a>、<a href="https://ffmpeg.org/download.html" target="_blank" rel="noopener noreferrer">FFmpeg</a>，项目目录运行：</p>
-                    <pre><code>npm start</code></pre>
-                    <p>直接打开本机下载器即可，无需配对。仅处理本人或获准下载的素材，平台限制以官方功能为准。</p>
-                    <div class="help-links"><a href="https://github.com/cxcboss/youtube-downloader" target="_blank" rel="noopener noreferrer">源码及安装说明</a><a id="localLink" href="http://127.0.0.1:3001/" target="_blank" rel="noopener noreferrer">打开下载器</a><button class="btn btn-text" id="sampleButton" type="button">静音示例</button></div>
-                </details>
-            </details>
-        </div>
-        <div class="dialog-actions">
-            <button class="btn btn-text" id="cancelSettings" type="button">取消</button>
-            <button class="btn btn-filled" id="saveSettings" type="button">保存</button>
-        </div>
-    </dialog>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; connect-src 'self' https:; img-src data:; media-src blob:; base-uri 'none'; form-action 'none'"
+    />
+    <title>视频下载</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css?v=3" />
+    <script defer src="./core.js?v=3"></script>
+    <script defer src="./app.js?v=3"></script>
+  </head>
+  <body>
+    <main>
+      <form>
+        <textarea
+          rows="1"
+          aria-label="视频链接或分享口令"
+          placeholder="粘贴视频链接或分享口令"
+          autocomplete="off"
+          spellcheck="false"
+          autocapitalize="off"
+          enterkeyhint="go"
+        ></textarea>
+        <button type="submit">下载</button>
+      </form>
+      <output role="status" aria-live="polite"></output>
+    </main>
+  </body>
 </html>

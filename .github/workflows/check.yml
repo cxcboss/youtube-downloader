@@ -1,0 +1,28 @@
+name: 下载服务自检
+on:
+  push:
+    paths:
+      - "Dockerfile"
+      - ".dockerignore"
+      - ".github/workflows/check.yml"
+      - "*.js"
+      - "public/**"
+      - "test/**"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build runtime
+        run: docker build -t video-service .
+      - name: Verify synthetic media and API
+        run: docker run --rm -v "$PWD:/suite:ro" -w /suite video-service node --test test/bridge.test.js test/core.test.js
+      - name: Check production health
+        run: |
+          docker run --rm -d --name video -p 127.0.0.1:10000:10000 video-service
+          curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:10000/healthz | grep '"version":3'
+          docker stop video

@@ -1,0 +1,7 @@
+*
+!Dockerfile
+!server.js
+!media.js
+!public/
+public/*
+!public/core.js

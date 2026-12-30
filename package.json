@@ -1,9 +1,20 @@
 {
   "name": "youtube-downloader",
-  "version": "2.0.1",
+  "version": "3.0.0",
   "private": true,
-  "description": "Authorized multi-platform video workspace and loopback-only local companion",
+  "description": "Minimal video downloader with public platform extraction, automatic merging and stream validation",
   "main": "server.js",
-  "engines": { "node": ">=20" },
-  "scripts": {"start":"node server.js","dev":"node server.js","test":"node --test test/*.test.js"}
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "test": "node --test test/*.test.js",
+    "build": "esbuild probe.mjs --bundle --minify --format=esm --outfile=public/probe.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "mediabunny": "1.66.8"
+  }
 }
