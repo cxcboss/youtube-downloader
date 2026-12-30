@@ -1,76 +1,49 @@
-# YouTube 视频下载器
+# VideoDock · 视频下载台
 
-一个简洁美观的 YouTube 视频下载网站，支持批量下载和多种清晰度选择。
+原 `youtube-downloader` 项目的 v2 改造。在线入口与陈信成的应用下载中心共用 GitHub Pages：
 
-## 功能特点
+**https://cxcboss.github.io/home/data/video-downloader/**
 
-- 🎨 **Material Design 3** - 现代化暗色主题界面
-- 📥 **批量下载** - 支持多个链接同时下载，自动去重
-- 🎬 **多清晰度** - 支持最高画质、1080p、720p、480p、360p 及仅音频
-- 📊 **实时进度** - 下载进度条实时显示
-- ⚡ **自动合并** - 使用 ffmpeg 自动合并音视频流
-- 📱 **响应式设计** - 完美适配移动端
+## 三种下载方法
 
-## 技术栈
+- **浏览器直下**：粘贴可公开访问且允许跨域读取的 HTTPS MP4 / WebM / MOV / MKV / M4V / OGV 文件链接，原文件保存、不转码（单文件 256 MB 内存保护；超大文件可直接打开来源）。包含的音频也必须有下载授权。CORS、重定向与平台限制不会绕过。
+- **本机引擎**：识别抖音、X/Twitter、TikTok、YouTube、哔哩哔哩常见详情页/短链接，调用本机安装的 yt-dlp，默认最高分辨率的独立无音频视频流。用户明确拥有音频授权后可选择原声，使用 FFmpeg 合并到 MKV（或保留来源本身的容器），不会将不同容器伪装成 MP4。并非每个公开播放链接都提供合法可下载的格式。登录、私密、DRM、付费或平台明确限制时停止。
+- **官方保存**：提供本人的创作者中心、原视频或官方帮助入口；官方方式由平台决定可用性和画质，不假装已下载。
 
-- **前端**: HTML5, CSS3, JavaScript (原生)
-- **后端**: Node.js, Express
-- **下载工具**: yt-dlp, ffmpeg
+GitHub Pages 只提供前端。平台解析不是 GitHub 的服务端功能。无需第三方解析网、不传浏览器 Cookie、不配置任意代理。不会把地址交给不明解析服务。
 
-## 安装
+## 本机引擎（可选）
 
-### 前置要求
+要求 Node.js 20+、官方 yt-dlp、FFmpeg（仅合并原声需要）。无需 npm 依赖。
+
+macOS（已安装 Homebrew）：
 
 ```bash
-# 安装 yt-dlp
-brew install yt-dlp
-
-# 安装 ffmpeg
-brew install ffmpeg
-
-# 安装 Node.js 依赖
-npm install
-```
-
-## 运行
-
-```bash
+brew install node yt-dlp ffmpeg
+git clone https://github.com/cxcboss/youtube-downloader.git
+cd youtube-downloader
 npm start
 ```
 
-服务器将在 `http://localhost:3001` 启动。
+Windows / Linux：按 [Node.js](https://nodejs.org/)、[yt-dlp](https://github.com/yt-dlp/yt-dlp#installation)、[FFmpeg](https://ffmpeg.org/download.html) 的官方安装方式安装软件，然后在项目目录运行 `npm start`。如果 yt-dlp 平台解析规则需要官方额外运行时，按它的官方指南操作；本工具不会自动安装软件或下载挑战破解脚本。
 
-## 使用方法
+在运行引擎的同一台电脑打开在线入口，点“引擎设置”，复制终端中的临时配对码（每次启动重新生成）。若 Chromium 本地网络访问权限或其他浏览器设定阻止在线页面访问回环地址，可直接访问 http://127.0.0.1:3001/ 使用同一界面。移动端可使用无需安装的直接文件/官方模式；桌面本机引擎不提供跨设备 LAN 服务。
 
-1. 粘贴 YouTube 视频链接（支持多个链接，每行一个）
-2. 按回车键或点击"开始下载"
-3. 等待下载完成，浏览器会自动弹出下载窗口
+## 安全和可维护性
 
-## 文件命名
+- 使用固定参数数组 `spawn(..., {shell:false})` 替代旧实现对用户 URL 的 shell 插值。
+- 引擎仅绑定回环地址、校验 Host 与 Origin；配对码在内存中使用，不写到 URL、仓库或浏览器持久存储。
+- API v2 POST 创建任务；服务端生成任务 ID，私有临时目录、单任务处理、限量队列、进程取消和最长运行时间，形成可信的完成状态。
+- 视频生成后使用独立不可猜测的临时下载凭据；终止任务清理临时文件，完成后的文件可重复保存直至 30 分钟过期，停止引擎时清理。
+- 默认仅下载独立视频流，音源另需授权，且不使用私密 Cookie 或访问凭据。源码中没有用户私密链接、账号信息或默认 API 密钥。
+- 不支持旧版 `/api/download` 等易被跨站触发的接口，请同时更新前端与引擎。
 
-下载的文件按时间命名，格式为：`YYMMDD_HHMMSS_毫秒.mp4`
+## 验收
 
-例如：`260226_143025_123.mp4`
-
-## 项目结构
-
-```
-├── server.js           # 后端服务器
-├── package.json        # 项目配置
-├── public/
-│   └── index.html      # 前端页面
-└── tmp/                # 临时文件目录
+```bash
+npm test
 ```
 
-## API 接口
-
-| 接口 | 方法 | 说明 |
-|------|------|------|
-| `/api/info` | GET | 获取视频信息 |
-| `/api/download` | GET | 下载视频 |
-| `/api/progress/:id` | GET | 获取下载进度 (SSE) |
-| `/api/file/:id` | GET | 获取下载完成的文件 |
-
-## License
+测试使用自制无音轨 `public/sample.mp4`（320×180，2 秒）与替身进程覆盖链接解析、格式策略、错误、授权、队列、取消、CORS、配对、文件实际返回和重复保存。不从第三方平台获取受保护的媒体，故不把替身进程的验证当平台实测。在线示例按钮可直接验证浏览器原文件保存。各平台行为受公开授权、当前解析器与网络影响，不承诺所有详情页可下载。旧版 UI 与 API 不再兼容，原版本仍可从 Git 历史查看。
 
 MIT
