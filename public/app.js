@@ -92,39 +92,71 @@ async function prepare(item, show) {
   }
   return platform(item.url, show);
 }
+const maxBytes = 256 * 1024 * 1024;
 async function direct(url, show) {
   show('正在下载…');
-  const r = await fetch(url, {
-    credentials: 'omit',
-    redirect: 'error',
-    referrerPolicy: 'no-referrer',
-    signal: AbortSignal.timeout(300000),
-  });
-  if (!r.ok || !/^video\//i.test(r.headers.get('Content-Type'))) throw Error('无法读取视频文件');
-  const reader = r.body.getReader(),
-    chunks = [];
-  const size = Number(r.headers.get('content-length'));
+  const isX = new URL(url).hostname === 'video.twimg.com';
+  // Stream once. Resume interrupted X transfers at the first missing byte only.
+  const chunks = [];
   let total = 0,
+    size = 0,
     percent = -1;
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > 256 * 1024 * 1024) {
-      await reader.cancel();
-      throw Error('直链文件超过 256 MB');
-    }
-    chunks.push(value);
-    const progress = Math.min(100, Math.floor((total * 100) / size));
-    if (size > 0 && progress !== percent) {
-      percent = progress;
-      show('正在下载 ' + percent + '%');
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const resume = total > 0 && size > 0;
+    const controller = new AbortController();
+    const idle = () => setTimeout(() => controller.abort(), 90000);
+    let timer = idle();
+    try {
+      const response = await fetch(url, {
+        credentials: 'omit',
+        redirect: 'error',
+        referrerPolicy: 'no-referrer',
+        headers: resume ? { Range: 'bytes=' + total + '-' + (size - 1) } : {},
+        signal: controller.signal,
+      });
+      const type = response.headers.get('content-type');
+      if (!response.ok || !/^video\//i.test(type)) throw Error('无法读取视频文件');
+      const length = Number(response.headers.get('content-length')) || 0;
+      if (response.status === 206) {
+        if (!resume || length !== size - total) throw Error('视频片段不完整');
+      } else {
+        size = response.headers.has('content-encoding') ? 0 : length;
+        total = 0;
+        chunks.length = 0;
+      }
+      if (size > maxBytes) throw Error('直链文件超过 256 MB');
+      const reader = response.body.getReader();
+      for (;;) {
+        clearTimeout(timer);
+        timer = idle();
+        const { value, done } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > maxBytes) throw Error('直链文件超过 256 MB');
+        chunks.push(value);
+        const current = Math.min(100, Math.floor((total * 100) / size));
+        if (size > 0 && current !== percent) {
+          percent = current;
+          show('正在下载 ' + percent + '%');
+        }
+      }
+      if (!total || (size > 0 && total !== size)) throw Error('下载不完整');
+      return checkedFile(new Blob(chunks, { type }), url, show);
+    } catch (err) {
+      controller.abort();
+      if (!isX || attempt === 2 || size > maxBytes || total > maxBytes) {
+        if (err.name === 'AbortError') throw Error('下载超时，请重试');
+        throw err;
+      }
+      show('网络中断，正在重试…');
+      await wait(600 * (attempt + 1));
+    } finally {
+      clearTimeout(timer);
     }
   }
-  if (!total) throw Error('视频文件为空');
-  if (size > 0 && total !== size && !r.headers.get('content-encoding')) throw Error('下载不完整');
+}
+async function checkedFile(blob, url, show) {
   show('正在检查音视频…');
-  const blob = new Blob(chunks, { type: r.headers.get('Content-Type') });
   const { checkTracks } = await import('./probe.js?v=3');
   const tracks = await checkTracks(blob).catch(() => null);
   if (!tracks?.video) throw Error('视频文件无效');
