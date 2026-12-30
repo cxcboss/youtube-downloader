@@ -9,9 +9,17 @@ export async function checkTracks(blob, expected = 0) {
     ]);
     if (!video || !audio) return { video: !!video, audio: !!audio };
     const [width, height] = await Promise.all([video.getDisplayWidth(), video.getDisplayHeight()]);
-    if (expected > 0) {
+    if (expected !== 0) {
+      const tails = await Promise.all(
+        [video, audio].map((t) => new EncodedPacketSink(t).getPacket(Infinity)),
+      );
+      if (tails.some((t) => !t?.data?.byteLength)) throw Error('文件不完整');
       const [vd, ad] = await Promise.all([video.computeDuration(), audio.computeDuration()]);
-      if (Math.min(vd, ad) < expected - 2 || Math.abs(vd - ad) > Math.max(2, vd * 0.02))
+      if (
+        Math.min(vd, ad) <= 0 ||
+        Math.min(vd, ad) < expected - 2 ||
+        Math.abs(vd - ad) > Math.max(2, vd * 0.02)
+      )
         throw Error('时长不符');
     }
     return { video: true, audio: true, width, height };

@@ -108,3 +108,27 @@ for (const state of ['LOGIN_REQUIRED', 'no-public-files', 'combined']) {
     }
   });
 }
+for (const trusted of [true, false]) {
+  test('YouTube chunked fallback checks video ID and media host ' + trusted, async (t) => {
+    const r = await run(t, 'https://www.youtube.com/watch?v=' + yt, async (u) => {
+      if (u.startsWith('https://www.youtube.com/')) return new Response('');
+      if (u.startsWith('https://freeapi.pro/'))
+        return Response.json({
+          success: true,
+          mediaInfo: {
+            platform: 'YouTube',
+            thumbnail: 'https://i.ytimg.com/vi/' + (trusted ? yt : 'other') + '/hqdefault.jpg',
+            videoUrl: 'https://yt-down.net/api/stream/worky-5/' + 'e'.repeat(32),
+            qualities: [{ url: 'https://evil.example/api/sc/' + yt + ':mp4:1080' }],
+          },
+        });
+      assert.equal(new URL(u).hostname, 'yt-down.net');
+      return new Response(new Uint8Array([1, 2, 3]), { headers: { 'Content-Type': 'video/mp4' } });
+    });
+    assert.equal(r.status, trusted ? 200 : 422);
+    if (trusted) {
+      assert.deepEqual(JSON.parse(r.headers.get('x-tracks')).sizes, [0]);
+      assert.deepEqual([...new Uint8Array(await r.arrayBuffer())], [1, 2, 3]);
+    }
+  });
+}

@@ -9,7 +9,7 @@
 - Pages 只运行网页。X 的公开帖子编号交给 [FxEmbed](https://github.com/FxEmbed/FxEmbed/wiki/Status-Fetch-API) 查询，浏览器从 video.twimg.com 读取最高分辨率的 MP4。普通 HTTPS 直链需允许跨域读取。直下每个文件最多 256 MiB，使用 [Mediabunny](https://github.com/Vanilagy/mediabunny) 检查视频轨和音轨。
 - TikTok 使用 TikWM 查询公开作品的高清和备用地址，抖音用自建 Cloudflare Worker 打开公开分享页，读取页面提供的视频地址。短链会先由 Worker 尝试展开。这两个平台的 Worker 接口不保存或转发视频正文，浏览器直接下载媒体并检查音视频轨。只向解析服务发送清理后的链接，不发送原始分享文案、查询跟踪参数和 Cookie。Cloudflare Browser Run 免费额度及平台限制会影响可用性。Worker 的代码在 resolver/，使用 Wrangler 在此目录部署。部署到其他地址时同步修改 public/app.js 中的两个 Worker 地址。
 - B 站先尝试公开播放页和分轨接口，按分辨率、帧率选择画面，同时取 AAC 音轨。第一分 P 在接口不可用时会将仅含 BV 号的标准链接交给星之阁查询有声 MP4，核对 BV 号、CID 和 B 站媒体域名。备用文件可能比原始画质低。Cloudflare Worker 在请求内传输文件，不持久化。浏览器用 Mediabunny 直接封装分轨，不重新编码。单条音视频合计最多 240 MiB，部分手机内存不足时可处理的文件更小。
-- YouTube 仅尝试公开页面明确提供的可直接读取的 MP4 或分轨。登录、验证、只有媒体格式却没有文件地址等情形无法下载。目前公开样本的云端实测未成功。页面不会请求账号 Cookie。无链接且无视频编号的纯口令无法解析。
+- YouTube 优先尝试公开页面的音视频分轨或有声 MP4。未提供直链时，将仅含视频编号的 youtu.be 链接交给 [FreeAPI](https://freeapi.pro/alldl) 查询备用 MP4，验证视频编号或缩略图编号和来源域名后通过 Worker 读取。备用接口不一定提供多个清晰度。网页检查文件长度、画面、音轨和尾部数据，再请求保存。需要登录验证、服务限流、接口变动、无公开文件等情况可能无法下载。页面不会请求账号 Cookie。无链接且无视频编号的纯口令无法解析。
 - public/app.js 的 cloud 留空使用上述免费网页路径，选填独立的容器服务地址后可用 yt-dlp 处理 B 站、YouTube 及其他平台的备用下载。
 - 本机使用 Node.js 22.13+、yt-dlp（含默认组件）、FFmpeg 和 ffprobe。执行 `npm start` 后打开 http://127.0.0.1:3001/ 。默认仅监听本机。
 - 服务按可获取的分辨率、帧率等排序，使用 bv*+ba/b，优先保留原始编码和有声 MP4。必要时用 FFmpeg 合并，无法无损封装 MP4 时保留原容器。ffprobe 检查文件时长、画面和音轨，不能保证原音轨有可听内容。服务端单个文件上限 1 GiB，处理限时 20 分钟，文件生成后约 15 分钟过期。平台向访客开放的最高画质可能低于会员画质。

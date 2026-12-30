@@ -203,6 +203,45 @@ async function youtube(u) {
   if (u.hostname !== 'www.youtube.com' || u.pathname !== '/watch' || !/^[\w-]{11}$/.test(id || ''))
     failure('invalid');
   const ref = 'https://www.youtube.com/watch?v=' + id;
+  try {
+    return await watchPage(id, ref);
+  } catch (err) {
+    if (!['youtube-page', 'youtube-tracks'].includes(err.message)) throw err;
+    // A fallback may supply several complete MP4s or one short-lived stream.
+    const response = await get(
+      'https://freeapi.pro/api/alldl?url=' + encodeURIComponent('https://youtu.be/' + id),
+      undefined,
+      48000,
+    );
+    const data = await response.json().catch(() => null);
+    const info = data?.mediaInfo;
+    if (!response.ok || data?.success !== true || info?.platform !== 'YouTube') throw err;
+    const verifiedThumb = ['hqdefault', 'mqdefault', 'sddefault', 'default', 'maxresdefault'].some(
+      (name) => info.thumbnail === 'https://i.ytimg.com/vi/' + id + '/' + name + '.jpg',
+    );
+    const options = [...(Array.isArray(info.qualities) ? info.qualities : []), { url: info.videoUrl }];
+    const video = [];
+    for (const option of options) {
+      try {
+        const src = new URL(option.url);
+        if (src.origin !== 'https://yt-down.net' || src.username || src.password) continue;
+        const path = decodeURIComponent(src.pathname);
+        const m = path.match(/^\/api\/sc\/([A-Za-z0-9_-]{11}):mp4:(\d{2,4})$/);
+        const stream = verifiedThumb && /^\/api\/stream\/worky-\d{1,3}\/[a-f0-9]{32}$/.test(path);
+        if (!stream && m?.[1] !== id) continue;
+        video.push({
+          urls: [src.href],
+          quality: Number(m?.[2] || parseInt(option.quality, 10) || 0),
+          allowChunked: true,
+        });
+      } catch {}
+    }
+    if (!video.length) throw err;
+    video.sort((a, b) => b.quality - a.quality);
+    return { id, video, audio: [], duration: err.duration || 0 };
+  }
+}
+async function watchPage(id, ref) {
   const page = await get(ref);
   let player = page.ok ? embedded(await page.text(), /(?:var )?ytInitialPlayerResponse\s*=\s*/) : null;
   if (!player) {
@@ -223,7 +262,10 @@ async function youtube(u) {
     (t) => t.mimeType?.startsWith('video/mp4') && t.audioQuality,
   );
   if (!video.length || !audio.length || area(combined[0] || {}) > area(video[0])) {
-    if (!combined.length) failure('youtube-tracks');
+    if (!combined.length)
+      throw Object.assign(new Error('youtube-tracks'), {
+        duration: Number(player.videoDetails.lengthSeconds) || 0,
+      });
     return { id, ref, video: combined, audio: [], duration: Number(player.videoDetails.lengthSeconds) };
   }
   return { id, ref, video, audio, combined, duration: Number(player.videoDetails.lengthSeconds) };
@@ -240,7 +282,7 @@ async function openTrack(candidates, ref) {
       if (
         res?.status === 200 &&
         /^(?:audio|video)\/|^application\/octet-stream/i.test(res.headers.get('content-type') || '') &&
-        bytes > 0
+        (bytes > 0 || (format.allowChunked && res.body && !res.headers.has('content-length')))
       ) {
         if (bytes > maxSize) {
           await res.body.cancel();
@@ -294,8 +336,10 @@ export async function packageTracks(u, mode, headers) {
       'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'private, no-store, no-transform',
     };
-    if (tracks.length === 1) return new Response(tracks[0].stream, { headers: responseHeaders });
-    let cursor = 0,
+    if (tracks.length === 1 && length > 0)
+      return new Response(tracks[0].stream, { headers: responseHeaders });
+    let transferred = 0,
+      cursor = 0,
       reader;
     const body = new ReadableStream({
       async pull(controller) {
@@ -303,6 +347,8 @@ export async function packageTracks(u, mode, headers) {
           if (!reader) reader = tracks[cursor].stream.getReader();
           const { done, value } = await reader.read();
           if (!done) {
+            transferred += value.byteLength;
+            if (transferred > maxSize) failure('large');
             controller.enqueue(value);
             return;
           }

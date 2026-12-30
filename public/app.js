@@ -204,7 +204,7 @@ async function processVideo(url, show) {
   if (
     !Array.isArray(sizes) ||
     ![1, 2].includes(sizes.length) ||
-    sizes.some((x) => !Number.isSafeInteger(x) || x <= 0) ||
+    sizes.some((x) => !Number.isSafeInteger(x) || x < 0 || (x === 0 && sizes.length !== 1)) ||
     !/^[\w-]+$/.test(id)
   )
     throw Error('分轨信息无效');
@@ -218,29 +218,33 @@ async function processVideo(url, show) {
     const { value, done } = await reader.read();
     if (done) break;
     seen += value.byteLength;
-    if (seen > total) {
+    if (seen > (total || 240 * 1024 * 1024)) {
       await reader.cancel();
-      throw Error('文件长度不符');
+      throw Error(total ? '文件长度不符' : '音视频超过 240 MB');
     }
     chunks.push(value);
+    if (!total) {
+      show('正在下载 ' + (seen / 1048576).toFixed(1) + ' MB');
+      continue;
+    }
     const progress = Math.floor((seen * 100) / total);
     if (progress !== percent) {
       percent = progress;
       show('正在下载 ' + progress + '%');
     }
   }
-  if (seen !== total) throw Error('下载不完整');
+  if (!seen || (total && seen !== total)) throw Error('下载不完整');
   const raw = new Blob(chunks, { type: 'video/mp4' });
   chunks.length = 0;
   let output = raw;
   if (sizes.length === 2) {
     show('正在合并音视频…');
-    const { mergeTracks } = await import('./probe.js?v=4');
+    const { mergeTracks } = await import('./probe.js?v=4.1');
     output = await mergeTracks(raw.slice(0, sizes[0]), raw.slice(sizes[0]), duration).catch((e) => {
       throw Error('音视频合并失败');
     });
   }
-  return checkedFile(output, new URL(id + '.mp4', location.origin).href, show, duration);
+  return checkedFile(output, new URL(id + '.mp4', location.origin).href, show, duration || -1);
 }
 
 async function prepare(item, show) {
@@ -322,7 +326,7 @@ async function direct(url, show) {
 }
 async function checkedFile(blob, url, show, expected = 0) {
   show('正在检查音视频…');
-  const { checkTracks } = await import('./probe.js?v=4');
+  const { checkTracks } = await import('./probe.js?v=4.1');
   const tracks = await checkTracks(blob, expected).catch(() => null);
   if (!tracks?.video) throw Error('视频文件无效');
   if (!tracks.audio) throw Error('视频缺少音轨');
