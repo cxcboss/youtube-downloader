@@ -1,62 +1,103 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="light dark">
-<meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https: http://127.0.0.1:* http://localhost:*; media-src 'self' blob:; base-uri 'none'; object-src 'none'; form-action 'none'">
-<title>视频下载台 · VideoDock</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23264aff'/%3E%3Cpath d='M32 12v30m-12-12 12 12 12-12M17 47v5h30v-5' stroke='white' stroke-width='5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css">
-<script defer src="core.js"></script><script defer src="app.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https: http://127.0.0.1:* http://localhost:*; media-src 'self' blob:; base-uri 'none'; object-src 'none'; form-action 'none'">
+    <title>视频下载器</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23ff0000'/%3E%3Cpath d='M26 18l21 14-21 14z' fill='white'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="style.css">
+    <script defer src="core.js"></script>
+    <script defer src="app.js"></script>
 </head>
 <body>
-<div class="shell">
-<header class="top">
-  <a class="brand" href="./"><span class="brand-icon"><svg viewBox="0 0 40 40" aria-hidden="true" fill="none"><path d="M20 6v22m-8-8 8 8 8-8M9 31v3h22v-3" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>VideoDock<small>视频下载台</small></span></a>
-  <div class="top-right"><span class="connection-badge" id="connectionBadge"><span class="dot"></span><span id="connectionText">本机引擎未连接</span></span><a href="#engine" class="subtle-button">引擎设置</a><a class="subtle-button home-link" href="https://cxcboss.github.io/home/">应用中心 ↗</a></div>
-</header>
-<main>
-<section class="hero">
-  <div class="intro"><div class="eyebrow"><span class="tiny-dot"></span> 个人视频工具箱</div><h1>一个链接，<br class="desktop-break">把画质<strong>留完整。</strong></h1><p>粘贴视频链接，自动识别平台。默认优先最高可用画质，提供直接文件、本机引擎和官方保存三种方式。</p>
-  <div class="supported" aria-label="可识别平台"><span class="chip"><span class="logo douyin">抖</span>抖音</span><span class="chip"><span class="logo x">𝕏</span>X</span><span class="chip"><span class="logo tiktok">T</span>TikTok</span><span class="chip"><span class="logo youtube"><svg viewBox="0 0 20 20"><path d="M7 5l8 5-8 5z" fill="white"/></svg></span>YouTube</span><span class="chip"><span class="logo bili">B</span>哔哩哔哩</span></div></div>
-  <aside class="hero-art" aria-hidden="true"><div class="halo"></div><div class="tile back"></div><div class="tile middle"></div><div class="tile front"><svg viewBox="0 0 96 96" fill="none"><path d="M48 14v52M29 47l19 19 19-19M21 73v7h54v-7" stroke="white" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="quality">HD</span><span class="shine"></span></div><div class="float-badge"><span>↑</span> ORIGINAL QUALITY</div></aside>
-</section>
-<div class="workspace">
-<section class="panel composer" aria-labelledby="composerTitle">
-  <div class="panel-heading"><div><span class="step">01 / 添加视频</span><h2 id="composerTitle">粘贴链接</h2></div><button class="text-button" id="sampleButton" type="button">试一下静音示例 ↗</button></div>
-  <div class="input-wrap"><textarea id="links" rows="4" aria-label="视频链接，支持复制完整的分享文案" placeholder="将视频链接或分享文案粘贴在这里…&#10;支持多条链接，最多 10 个"></textarea><div class="input-actions"><span id="count" class="muted" aria-live="polite">等待输入链接</span><button id="clearButton" class="text-button" type="button">清空</button><button id="pasteButton" class="small-button" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="6" y="5" width="12" height="16" rx="2" stroke="currentColor" stroke-width="1.8"/><rect x="9" y="3" width="6" height="4" rx="1.5" fill="currentColor"/></svg>粘贴</button></div></div>
-  <div class="method-label">下载方法</div><div class="method-grid" id="methods" role="group" aria-label="下载方法">
-    <button data-method="auto" aria-pressed="true" type="button"><span class="method-symbol">✦</span><strong>智能选择</strong><small>按链接判断</small></button>
-    <button data-method="direct" aria-pressed="false" type="button"><span class="method-symbol">↓</span><strong>浏览器直下</strong><small>原始文件</small></button>
-    <button data-method="local" aria-pressed="false" type="button"><span class="method-symbol">⌘</span><strong>本机引擎</strong><small>已授权平台</small></button>
-    <button data-method="official" aria-pressed="false" type="button"><span class="method-symbol">↗</span><strong>官方保存</strong><small>原平台能力</small></button>
-  </div>
-  <div class="options"><label class="select-field"><span>清晰度（本机引擎）</span><select id="quality"><option value="best" selected>最高可用画质 · 默认</option><option value="2160">≤ 4K 2160p</option><option value="1440">≤ 2K 1440p</option><option value="1080">≤ 1080p</option><option value="720">≤ 720p</option><option value="480">≤ 480p</option><option value="360">≤ 360p</option></select></label>
-  <label class="checkbox audio-opt"><input type="checkbox" id="audio"><span><strong>保留已授权原声</strong><small>默认选取独立无音频视频流</small></span></label></div>
-  <label class="checkbox permission"><input type="checkbox" id="authorized"><span>我拥有或已获得素材的下载授权；直接视频文件包含的音频也具有相应授权。不用于绕过付费、登录、DRM 或平台下载限制。</span></label>
-  <p class="inline-note" id="message" aria-live="polite"></p>
-  <button id="go" class="primary" type="button"><span>开始下载</span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v13m-5-5 5 5 5-5M4 19v2h16v-2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-</section>
-<aside class="panel method-sidebar" aria-label="方法说明"><span class="step">可用能力</span><h2>三条下载路径</h2><div class="path-row"><span class="path-icon green">01</span><div><strong>浏览器直下</strong><p>HTTPS MP4、WebM、MOV 等直接文件；需要来源允许跨域读取。保留原文件画质。</p><span class="mini-tag">无需安装</span></div></div><div class="path-row"><span class="path-icon blue">02</span><div><strong>本机引擎</strong><p>识别平台详情页的公开、获准下载素材，尝试选择可用最高画质。需要桌面端在运行。</p><span class="mini-tag">yt-dlp + FFmpeg</span></div></div><div class="path-row"><span class="path-icon warm">03</span><div><strong>官方保存</strong><p>当平台或网络拒绝解析时，保留正确的官方入口。不会伪造结果或绕过权限。</p><span class="mini-tag">权限优先</span></div></div>
-<div class="privacy"><svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M14 3l9 4v7c0 5-5 9-9 11-4-2-9-6-9-11V7l9-4z" stroke="currentColor" stroke-width="1.8"/><path d="m10 14 3 3 6-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><div><strong>本地优先</strong><p>不把链接发送到任意第三方解析网站；不读取浏览器 Cookie，不保存输入历史。</p></div></div></aside>
-</div>
-<section class="panel task-panel" aria-labelledby="queueTitle">
-  <div class="panel-heading"><div><span class="step">02 / 下载任务</span><h2 id="queueTitle">下载队列 <span id="taskCount" class="number">0</span></h2></div><button id="clearFinished" class="text-button" type="button">清除已结束任务</button></div>
-  <div id="queue" aria-live="polite"></div><div class="empty" id="empty"><div class="empty-icon"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><rect x="7" y="12" width="34" height="27" rx="7" stroke="currentColor" stroke-width="2"/><path d="M16 20h16m-16 6h11m-11 6h8M17 12V8h14v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div><strong>还没有下载任务</strong><p>粘贴链接并开始，真实进度与可保存文件会显示在这里。</p></div>
-</section>
-<section class="panel engine-panel" id="engine" aria-labelledby="engineTitle">
-  <div class="panel-heading"><div><span class="step">03 / 增强下载</span><h2 id="engineTitle">本机下载引擎</h2></div><span id="engineTag" class="mini-tag">离线</span></div>
-  <p class="engine-explain">GitHub Pages 是静态网站，不能在服务器执行解析工具。只在需要下载平台视频时，启动桌面端本机引擎，再将终端显示的配对码填入此处。</p>
-  <div class="engine-form"><label class="pair-label" for="pairCode">本机配对码</label><input id="pairCode" placeholder="终端中的临时配对码" type="password" autocomplete="off" spellcheck="false"><button class="primary compact" id="connectButton" type="button">连接</button><button class="small-button" id="disconnectButton" type="button" hidden>断开</button></div>
-  <p id="engineMessage" class="muted" aria-live="polite">引擎仅监听本机 127.0.0.1:3001；配对码不会存储或传向外部。若浏览器阻止本机连接，可使用本机版页面。</p>
-  <details><summary>安装与使用说明（macOS / Windows / Linux）</summary><div class="setup"><p>从 GitHub 下载或克隆原项目；安装 Node.js 20+、官方 yt-dlp 和 FFmpeg。无需 npm 第三方依赖。</p><div class="setup-links"><a href="https://github.com/cxcboss/youtube-downloader" target="_blank" rel="noopener noreferrer">查看项目 ↗</a><a href="https://github.com/cxcboss/youtube-downloader/archive/refs/heads/main.zip" target="_blank" rel="noopener noreferrer">下载源码 ZIP ↗</a><a href="https://github.com/yt-dlp/yt-dlp#installation" target="_blank" rel="noopener noreferrer">yt-dlp 安装 ↗</a></div><p class="muted">Mac（已安装 Homebrew）：</p><pre><code>brew install node yt-dlp ffmpeg
+    <div class="container">
+        <div class="header">
+            <div class="logo">
+                <div class="logo-icon" aria-hidden="true"></div>
+                <h1>视频下载器</h1>
+            </div>
+            <button class="settings-btn" id="settingsBtn" type="button" aria-label="设置" title="设置">
+                <span class="material-icons-round" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M19.43 12.98a8 8 0 0 0 .05-1l-.05-.96 2.11-1.65a.5.5 0 0 0 .12-.64l-2-3.46a.5.5 0 0 0-.61-.22l-2.49 1a7.5 7.5 0 0 0-1.69-.98l-.38-2.65A.49.49 0 0 0 14 2h-4a.49.49 0 0 0-.49.42l-.38 2.65c-.61.24-1.17.57-1.69.98l-2.49-1a.5.5 0 0 0-.61.22l-2 3.46a.5.5 0 0 0 .12.64l2.11 1.65-.05.98.05.98-2.11 1.65a.5.5 0 0 0-.12.64l2 3.46c.12.22.38.31.61.22l2.49-1c.52.41 1.08.74 1.69.98l.38 2.65c.04.24.24.42.49.42h4c.25 0 .45-.18.49-.42l.38-2.65c.61-.24 1.17-.57 1.69-.98l2.49 1c.23.09.49 0 .61-.22l2-3.46a.5.5 0 0 0-.12-.64l-2.11-1.65ZM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z"/></svg></span>
+            </button>
+        </div>
+        <div class="card">
+            <div class="input-section">
+                <div class="text-field">
+                    <label for="urlInput">视频链接（支持多个链接，每行一个）</label>
+                    <textarea id="urlInput" placeholder="粘贴视频链接或分享文案…&#10;&#10;支持批量下载，每行一个链接&#10;重复链接会自动跳过"></textarea>
+                    <div class="link-count" id="linkCount" aria-live="polite"></div>
+                </div>
+                <div class="actions">
+                    <button class="btn btn-filled" id="downloadBtn" type="button">
+                        <span class="material-icons-round" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7ZM5 18v2h14v-2H5Z"/></svg></span>开始下载
+                    </button>
+                    <button class="btn btn-tonal" id="clearButton" type="button">
+                        <span class="material-icons-round" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12Zm2-10h8v10H8V9Zm7.5-5-1-1h-5l-1 1H5v2h14V4Z"/></svg></span>清空
+                    </button>
+                </div>
+            </div>
+        </div>
+        <div class="card" id="downloadList" hidden>
+            <div class="download-list" id="downloadListContent" aria-live="polite"></div>
+        </div>
+        <div class="tips">
+            <p class="tip-line">支持抖音、X、TikTok、YouTube、哔哩哔哩。</p>
+            <p class="tip-line">默认最高可用画质，回车开始下载，Shift + Enter 换行。</p>
+        </div>
+    </div>
+    <div class="snackbar" id="snackbar" role="status"></div>
+    <dialog class="dialog" id="settingsDialog" aria-labelledby="settingsTitle">
+        <h2 class="dialog-title" id="settingsTitle">设置</h2>
+        <div class="dialog-content">
+            <div class="setting-item">
+                <label for="defaultQuality">默认下载清晰度</label>
+                <select id="defaultQuality">
+                    <option value="best" selected>最高画质（推荐）</option>
+                    <option value="2160">4K 2160p 及以下</option><option value="1440">2K 1440p 及以下</option>
+                    <option value="1080">1080p 及以下</option><option value="720">720p 及以下</option>
+                    <option value="480">480p 及以下</option><option value="360">360p 及以下</option>
+                </select>
+            </div>
+            <div class="setting-item">
+                <label for="downloadMethod">下载方式</label>
+                <select id="downloadMethod">
+                    <option value="auto" selected>自动选择（推荐）</option>
+                    <option value="direct">浏览器直下 · 视频文件</option>
+                    <option value="local">本机引擎 · 平台详情链接</option>
+                    <option value="official">官方保存 · 原平台入口</option>
+                </select>
+            </div>
+            <div class="setting-item">
+                <label for="audioMode">音频</label>
+                <select id="audioMode">
+                    <option value="silent" selected>独立视频流（默认无音轨）</option>
+                    <option value="original">保留已获授权的原声</option>
+                </select>
+            </div>
+            <details class="engine-details" id="engineDetails">
+                <summary>本机引擎 · <span id="connectionText">未连接</span></summary>
+                <p id="engineMessage" aria-live="polite">平台详情链接需要运行本机引擎；直接视频文件无需安装。</p>
+                <label for="pairCode" class="link-count">本机配对码</label>
+                <input id="pairCode" placeholder="终端中的临时配对码" type="password" autocomplete="off" spellcheck="false">
+                <div class="engine-buttons"><button class="btn btn-tonal" id="connectButton" type="button">连接</button><button class="btn btn-text" id="disconnectButton" type="button" hidden>断开</button></div>
+                <details id="helpDetails"><summary>安装与帮助</summary>
+                    <p>安装 Node.js 20+、<a href="https://github.com/yt-dlp/yt-dlp#installation" target="_blank" rel="noopener noreferrer">yt-dlp</a> 和 <a href="https://ffmpeg.org/download.html" target="_blank" rel="noopener noreferrer">FFmpeg</a> 后，下载源码并启动引擎。Mac 示例：</p>
+                    <pre><code>brew install node yt-dlp ffmpeg
 git clone https://github.com/cxcboss/youtube-downloader.git
 cd youtube-downloader
-npm start</code></pre><p>Windows 可使用官方安装包或 winget；Linux 按上述项目官方安装说明安装依赖。然后在项目目录运行 <code>npm start</code>。终端会显示配对码。引擎仅处理本人已授权公开内容，不登录、不导入 Cookie。</p><a id="localLink" href="http://127.0.0.1:3001/" target="_blank" rel="noopener noreferrer">打开本机版页面 ↗</a></div></details>
-</section>
-<footer><span>VideoDock · v2.0 · 本地优先</span><span>在获得素材及音频授权后使用 • <a href="https://github.com/cxcboss/youtube-downloader" target="_blank" rel="noopener noreferrer">源代码</a></span></footer>
-</main>
-</div>
-</body></html>
+npm start</code></pre>
+                    <p>GitHub Pages 无解析后端。平台允许下载的本人或授权素材才可处理；登录、付费、受保护的内容请使用官方方式。直接文件保持原文件（含已有音轨），仅在有相应授权时下载。</p>
+                    <div class="help-links"><a href="https://github.com/cxcboss/youtube-downloader" target="_blank" rel="noopener noreferrer">源码及完整说明</a><a href="http://127.0.0.1:3001/" target="_blank" rel="noopener noreferrer">本机版</a><button class="btn btn-text" id="sampleButton" type="button">静音示例</button></div>
+                </details>
+            </details>
+        </div>
+        <div class="dialog-actions">
+            <button class="btn btn-text" id="cancelSettings" type="button">取消</button>
+            <button class="btn btn-filled" id="saveSettings" type="button">保存</button>
+        </div>
+    </dialog>
+</body>
+</html>

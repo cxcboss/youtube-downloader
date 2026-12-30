@@ -2,24 +2,45 @@
 (function(){
 const V=window.VideoRules,$=id=>document.getElementById(id);
 const base=(['localhost','127.0.0.1'].includes(location.hostname)&&location.port)?location.origin:'http://127.0.0.1:3001';
-const state={method:'auto',token:'',connected:false,engines:null,jobs:[],busy:false,nextId:0};
+const state={method:'auto',quality:'best',audio:false,token:'',connected:false,engines:null,jobs:[],busy:false,nextId:0};
 const endStates=new Set(['ready','saved','error','cancelled','official','blocked']);
-const labels={queued:'排队中',preparing:'准备中',downloading:'下载中',merging:'合并中',ready:'可保存',saved:'已交给浏览器',error:'未完成',cancelled:'已取消',official:'官方保存',blocked:'需要其他方式'};
+const labels={queued:'等待下载',preparing:'准备下载',downloading:'下载中',merging:'合并中',ready:'✓ 准备就绪',saved:'✓ 已交给浏览器',error:'未完成',cancelled:'已取消',official:'官方保存',blocked:'需要其他方式'};
 const icon={douyin:'抖',x:'𝕏',tiktok:'T',youtube:'▶',bilibili:'B',direct:'↓'};
-const MAX_DIRECT=256*1024**2;
-const msg=text=>{$('message').textContent=text||''};
-function readLinks(){return V.splitLinks($('links').value,location.origin)}
-function updateCount(){const r=readLinks();$('count').textContent=r.items.length||r.errors.length?`${r.items.length} 个有效链接${r.duplicates?' · '+r.duplicates+' 条重复':''}${r.errors.length?' · '+r.errors.length+' 条需检查':''}`:'等待输入链接';return r}
-function setMethod(method){state.method=method;document.querySelectorAll('[data-method]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.method===method)))}
-$('methods').addEventListener('click',e=>{const target=e.target.closest('[data-method]');if(target)setMethod(target.dataset.method)});
-$('links').addEventListener('input',()=>{msg('');$('authorized').checked=false;updateCount()});
-$('clearButton').addEventListener('click',()=>{$('links').value='';$('authorized').checked=false;updateCount();msg('');$('links').focus()});
-$('pasteButton').addEventListener('click',async()=>{try{const text=await navigator.clipboard.readText();$('links').value=text;$('authorized').checked=false;updateCount();msg('')}catch{msg('浏览器未授权读取剪贴板，请使用系统粘贴快捷键。');$('links').focus()}});
-$('sampleButton').addEventListener('click',()=>{$('links').value=new URL('sample.mp4',location.href).href;setMethod('direct');$('authorized').checked=true;$('audio').checked=false;updateCount();msg('已填入本工具原创静音示例，320×180、2 秒。点击开始下载即可测试。');$('links').focus()});
+const MAX_DIRECT=256*1024**2,SETTINGS_KEY='video-downloader-settings-v2';
+let snackbarTimer=null;
+function msg(text){const el=$('snackbar');clearTimeout(snackbarTimer);el.textContent=text||'';el.classList.toggle('active',Boolean(text));if(text)snackbarTimer=setTimeout(()=>el.classList.remove('active'),3200)}
+function readLinks(){return V.splitLinks($('urlInput').value,location.origin)}
+function updateCount(){const r=readLinks();$('linkCount').textContent=r.items.length||r.errors.length?`已识别 ${r.items.length} 个链接${r.duplicates?' · '+r.duplicates+' 条重复':''}${r.errors.length?' · '+r.errors.length+' 条需检查':''}`:'';return r}
+const qualityValues=['best','2160','1440','1080','720','480','360'],methodValues=['auto','direct','local','official'];
+function loadSettings(){
+  try { const saved=JSON.parse(localStorage.getItem(SETTINGS_KEY)||localStorage.getItem('yt-downloader-settings')||'{}');
+    const q=saved.quality||String(saved.defaultQuality||'').replace(/^highest$/,'best').replace(/p$/,'');
+    if(qualityValues.includes(q))state.quality=q;
+    if(methodValues.includes(saved.method))state.method=saved.method;
+    // Always start silent; audio rights are selected explicitly per session.
+  } catch {}
+}
+function openSettings(openEngine=false){
+  $('defaultQuality').value=state.quality;$('downloadMethod').value=state.method;$('audioMode').value=state.audio?'original':'silent';
+  if(openEngine)$('engineDetails').open=true;
+  if(!$('settingsDialog').open)$('settingsDialog').showModal();
+}
+function saveSettings(){
+  state.quality=$('defaultQuality').value;state.method=$('downloadMethod').value;state.audio=$('audioMode').value==='original';
+  try { localStorage.setItem(SETTINGS_KEY,JSON.stringify({quality:state.quality,method:state.method})) }catch{}
+  $('settingsDialog').close();msg('设置已保存');
+}
+$('settingsBtn').addEventListener('click',()=>openSettings());
+$('cancelSettings').addEventListener('click',()=>$('settingsDialog').close());
+$('saveSettings').addEventListener('click',saveSettings);
+$('settingsDialog').addEventListener('click',e=>{if(e.target!==$('settingsDialog'))return;const b=$('settingsDialog').getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)$('settingsDialog').close()});
+$('urlInput').addEventListener('input',()=>{msg('');updateCount()});
+$('clearButton').addEventListener('click',clearAll);
+$('sampleButton').addEventListener('click',()=>{$('urlInput').value=new URL('sample.mp4',location.href).href;$('settingsDialog').close();updateCount();msg('已填入原创静音示例');$('urlInput').focus()});
 function node(tag,cn,text){const e=document.createElement(tag);if(cn)e.className=cn;if(text!==undefined)e.textContent=text;return e}
 function button(text,on,cls){const e=node('button',cls,text);e.type='button';e.addEventListener('click',on);return e}
 function anchor(text,url,cls){const e=node('a',cls,text);e.href=url;if(!url.startsWith('#'))e.target='_blank';e.rel='noopener noreferrer';e.referrerPolicy='no-referrer';return e}
-function updateConnection(){const badge=$('connectionBadge');badge.classList.toggle('connected',state.connected);$('connectionText').textContent=state.connected?'本机引擎已连接':'本机引擎未连接';$('engineTag').textContent=state.connected?'已连接':'离线';$('disconnectButton').hidden=!state.connected;$('connectButton').textContent=state.connected?'重新连接':'连接'}
+function updateConnection(){$('connectionText').textContent=state.connected?'已连接':'未连接';$('disconnectButton').hidden=!state.connected;$('connectButton').textContent=state.connected?'重新连接':'连接'}
 async function api(p,{method='GET',body,timeout=6000}={}){
   const headers={Authorization:'Bearer '+state.token};if(body!==undefined)headers['Content-Type']='application/json';
   const ac=new AbortController(),t=setTimeout(()=>ac.abort(),timeout);
@@ -48,27 +69,29 @@ $('connectButton').addEventListener('click',connect);
 $('pairCode').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();connect()}});
 $('disconnectButton').addEventListener('click',()=>disconnect());
 function render(){
-  $('taskCount').textContent=String(state.jobs.length);$('empty').hidden=state.jobs.length>0;const queue=$('queue');queue.replaceChildren();
+  state.jobs=state.jobs.filter(j=>{if(!j.clearWhenEnded||!endStates.has(j.status))return true;if(j.blobUrl)URL.revokeObjectURL(j.blobUrl);return false});
+  $('downloadList').hidden=state.jobs.length===0;const queue=$('downloadListContent');queue.replaceChildren();
   for(const j of state.jobs){
-    const row=node('article','task'),mark=node('span','task-icon',icon[j.item.platform]||'!'),content=node('div'),title=node('p','task-title'),controls=node('div','task-controls'),status=node('span','status-label '+j.status,labels[j.status]||j.status);
-    title.append(node('strong','',j.item.name||'链接检查'),status);content.append(title,node('p','task-message',j.message||'正在处理'));
-    if(j.name||j.size){content.append(node('div','task-name',[j.name, j.size?size(j.size):''].filter(Boolean).join(' · ')))}
-    if(!endStates.has(j.status)){const pr=node('progress','task-progress');pr.max=100;if(Number.isFinite(j.progress))pr.value=j.progress;pr.setAttribute('aria-label','下载进度');content.append(pr);if(Number.isFinite(j.progress))content.append(node('span','muted',Math.round(j.progress)+'%'));controls.append(button('取消',()=>cancel(j)))}
+    const row=node('article','download-item '+j.status),mark=node('span','platform-icon',icon[j.item.platform]||'!'),content=node('div','download-info'),title=node('div','download-title',j.item.name||'链接检查'),controls=node('div','download-actions'),status=node('span','download-status '+(['ready','saved'].includes(j.status)?'success':j.status==='error'?'error':j.status==='cancelled'?'duplicate':'pending'),labels[j.status]||j.status);
+    content.append(title,status,node('div','download-meta',j.message||'正在处理'));
+    if(j.name||j.size)content.append(node('div','download-meta',[j.name,j.size?size(j.size):''].filter(Boolean).join(' · ')));
+    if(!endStates.has(j.status)){const pr=node('progress','task-progress');pr.max=100;if(Number.isFinite(j.progress))pr.value=j.progress;pr.setAttribute('aria-label','下载进度');content.append(pr);if(Number.isFinite(j.progress))content.append(node('div','progress-text',Math.round(j.progress)+'%'));controls.append(button('取消',()=>cancel(j),'btn-download-small secondary-action'))}
     if(j.status==='ready'||j.status==='saved'){
-      if(j.blobUrl)controls.append(button('保存文件',()=>saveBlob(j),'save'));
-      if(j.downloadUrl){const a=anchor('保存文件',j.downloadUrl,'save');a.setAttribute('download',j.name||'video');controls.append(a)}
+      if(j.blobUrl)controls.append(button('保存文件',()=>saveBlob(j),'btn-download-small'));
+      if(j.downloadUrl){const a=anchor('保存文件',j.downloadUrl,'btn-download-small');a.setAttribute('download',j.name||'video');controls.append(a)}
     }
     if(j.item.url&&j.item.kind==='platform'&&['official','blocked','error','cancelled'].includes(j.status)){
-      controls.append(anchor('打开原视频',j.item.url));
-      const p=V.PLATFORMS[j.item.platform];if(p)controls.append(anchor('官方入口 ↗',p.official));
-      if(j.status==='blocked'&&!state.connected)controls.append(anchor('引擎设置','#engine'));
-      else if(j.status==='blocked'&&state.connected)controls.append(button('用本机引擎',()=>retryLocal(j)));
+      const platform=V.PLATFORMS[j.item.platform];
+      if(j.status==='blocked'&&!state.connected)controls.append(button('连接引擎',()=>openSettings(true),'btn-download-small'));
+      else if(j.status==='blocked'&&state.connected)controls.append(button('重新下载',()=>retryLocal(j),'btn-download-small'));
+      controls.append(anchor('打开原视频',j.item.url,'btn-download-small secondary-action'));
+      if(platform)controls.append(anchor('官方保存',platform.official,'btn-download-small secondary-action'));
     }
-    if(j.item.url&&j.item.kind==='direct'&&['blocked','error'].includes(j.status))controls.append(anchor('打开源文件 ↗',j.item.url));
+    if(j.item.url&&j.item.kind==='direct'&&['blocked','error'].includes(j.status))controls.append(anchor('打开源文件',j.item.url,'btn-download-small secondary-action'));
     row.append(mark,content,controls);queue.append(row);
   }
 }
-function newJob(item,method,quality,audio){const j={id:++state.nextId,item,method,quality,audio,status:'queued',message:'等待处理',progress:0};state.jobs.unshift(j);return j}
+function newJob(item,method,quality,audio){const j={id:++state.nextId,item,method,quality,audio,status:'queued',message:'等待处理',progress:0};state.jobs.push(j);return j}
 function size(n){return n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(2)+' MB'}
 function official(j){const p=V.PLATFORMS[j.item.platform];j.status='official';j.message=p?p.guide:'直接文件请选择浏览器直下。';render()}
 function blocked(j,text){j.status='blocked';j.message=text;render()}
@@ -100,14 +123,20 @@ async function direct(j){
     else updateJob(j,'error',e.message||'下载失败');
   }finally{clearTimeout(timeout);j.controller=null}
 }
-function applyRemote(j,data){j.remoteId=data.id;j.status=data.status;j.progress=data.progress;j.message=data.message;j.name=data.name||null;j.size=data.size||null;j.downloadUrl=data.downloadUrl||null}
-async function retryLocal(j){if(!$('authorized').checked){msg('请先确认本次下载授权。');$('authorized').focus();return}j.method='local';j.quality=$('quality').value;j.audio=$('audio').checked;await local(j)}
+function applyRemote(j,data){
+  j.remoteId=data.id;j.status=data.status;j.progress=data.progress;j.message=data.message;j.name=data.name||null;j.size=data.size||null;j.downloadUrl=data.downloadUrl||null;
+  if(data.status==='ready'&&j.autoSave&&!j.didAutoSave&&j.downloadUrl&&!j.cancelled){
+    j.didAutoSave=true;const a=document.createElement('a');a.href=j.downloadUrl;a.download=j.name||'video';a.rel='noopener noreferrer';a.referrerPolicy='no-referrer';a.hidden=true;document.body.append(a);a.click();a.remove();
+    j.message='已准备文件；如未自动保存，可点击保存文件。'
+  }
+}
+async function retryLocal(j){j.method='local';j.quality=state.quality;j.audio=state.audio;j.cancelled=false;j.didAutoSave=false;j.remoteId=null;await local(j)}
 async function local(j){
   if(j.item.kind!=='platform'){blocked(j,'直接视频文件无需本机引擎，请选择浏览器直下。');return}
-  if(!state.connected){blocked(j,'此平台需要本机引擎获取获准下载的公开格式；请连接引擎或使用官方保存。');return}
+  if(!state.connected){blocked(j,'平台链接需要本机引擎，或使用官方保存。');return}
   if(!state.engines?.ytDlp){blocked(j,'本机没有安装 yt-dlp，请安装后重启引擎；可先使用官方保存。');return}
   if(j.audio&&!state.engines?.ffmpeg){blocked(j,'保留原声需要本机 FFmpeg。安装后重启引擎。');return}
-  j.progress=0;updateJob(j,'preparing','正在向你自己的本机引擎提交任务');
+  j.progress=0;j.autoSave=true;updateJob(j,'preparing','正在准备下载');
   try{const data=await api('jobs',{method:'POST',body:{url:j.item.url,quality:j.quality,audio:j.audio,authorized:true}});applyRemote(j,data);render();if(j.cancelled){await cancel(j)}else if(!endStates.has(j.status))poll(j)}
   catch(e){if(e.status===401)disconnect('本机配对已失效，请重新连接。');updateJob(j,'error',e.message||'本机请求失败')}
 }
@@ -123,26 +152,33 @@ async function cancel(j){
   j.cancelled=true;if(j.controller){j.controller.abort();return}
   if(j.remoteId&&state.connected){try{applyRemote(j,await api('jobs/'+j.remoteId+'/cancel',{method:'POST'}));if(!endStates.has(j.status))j.message='正在取消任务…';render();if(!j.polling&&!endStates.has(j.status))poll(j)}catch{updateJob(j,'error','未能确认取消，请重新连接本机引擎查看')}}else if(j.method==='local'&&j.status==='preparing'){j.message='等待任务 ID 后取消…';render()}else updateJob(j,'cancelled','已取消');
 }
+async function clearAll(){
+  $('urlInput').value='';updateCount();
+  const active=state.jobs.filter(j=>!endStates.has(j.status));
+  for(const j of active){j.clearWhenEnded=true;j.cancelled=true;await cancel(j)}
+  state.jobs=state.jobs.filter(j=>{if(!endStates.has(j.status))return true;if(j.blobUrl)URL.revokeObjectURL(j.blobUrl);return false});
+  render();msg(active.length&&state.jobs.length?'已清空输入；正在停止下载':'已清空');$('urlInput').focus()
+}
 async function run(){
   if(state.busy)return;const parsed=updateCount();msg('');
-  if(!parsed.items.length){msg(parsed.errors.length?parsed.errors[0].message:'请先粘贴视频链接。');return}
-  if(!$('authorized').checked){msg('请先勾选下载授权确认。');$('authorized').focus();return}
+  if(!parsed.items.length){msg(parsed.errors.length?parsed.errors[0].message:'请输入有效的视频链接');return}
   const ongoing=state.jobs.filter(x=>!endStates.has(x.status)).length;
-  if(ongoing+parsed.items.length>10){msg('当前下载队列已有任务，一次最多同时安排 10 个，请等待或取消部分任务。');return}
-  // Fix method/quality/audio at submission time; editing controls can't alter queued jobs.
-  const method=state.method,quality=$('quality').value,audio=$('audio').checked;
-  const items=parsed.items.map(item=>newJob(item,method,quality,audio));$('go').disabled=true;state.busy=true;render();
-  if(parsed.errors.length)msg('已添加有效链接；另有 '+parsed.errors.length+' 条未识别：'+parsed.errors[0].message);
+  if(ongoing+parsed.items.length>10){msg('一次最多安排 10 个下载任务');return}
+  const isSample=parsed.items.length===1&&parsed.items[0].url===new URL('sample.mp4',location.href).href;
+  const method=isSample?'direct':state.method,quality=state.quality,audio=state.audio;
+  // As in the old interface, completed records are replaced when starting a new batch.
+  // Retain any in-flight records so the user can still cancel them.
+  state.jobs=state.jobs.filter(j=>{if(!endStates.has(j.status))return true;if(j.blobUrl)URL.revokeObjectURL(j.blobUrl);return false});
+  const items=parsed.items.map(item=>newJob(item,method,quality,audio));$('downloadBtn').disabled=true;state.busy=true;render();
+  if(parsed.errors.length)msg('已添加有效链接；另有 '+parsed.errors.length+' 条未识别');
   for(const j of items){if(j.cancelled)continue;
-    const use=method==='auto'?(j.item.kind==='direct'?'direct':'local'):method;
-    j.method=use;
+    const use=method==='auto'?(j.item.kind==='direct'?'direct':'local'):method;j.method=use;
     if(use==='direct')await direct(j);else if(use==='official')official(j);else await local(j)
   }
-  state.busy=false;$('go').disabled=false;render();
+  state.busy=false;$('downloadBtn').disabled=false;render();
 }
-$('go').addEventListener('click',run);
-$('links').addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();run()}});
-$('clearFinished').addEventListener('click',()=>{state.jobs=state.jobs.filter(j=>{if(!endStates.has(j.status))return true;if(j.blobUrl)URL.revokeObjectURL(j.blobUrl);return false});render()});
+$('downloadBtn').addEventListener('click',run);
+$('urlInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();run()}});
 window.addEventListener('pagehide',()=>{for(const j of state.jobs)if(j.blobUrl)URL.revokeObjectURL(j.blobUrl)});
-updateCount();updateConnection();render();
+loadSettings();updateCount();updateConnection();render();
 })();

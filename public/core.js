@@ -12,7 +12,10 @@
   function classify(value,localOrigin=''){
     if(typeof value!=='string'||value.length>4096)throw new Error('链接长度无效');
     let u;try{u=new URL(value)}catch{throw new Error('请输入完整的 HTTPS 视频链接')}
+    const platformHost=/^(?:(?:www\.|m\.|mobile\.)?(?:youtube\.com|douyin\.com|tiktok\.com|bilibili\.com|x\.com|twitter\.com)|youtu\.be|v\.douyin\.com|vm\.tiktok\.com|vt\.tiktok\.com|b23\.tv)$/i;
     if(u.username||u.password||u.port&&u.protocol==='https:')throw new Error('不支持带账户凭据或非标准端口的链接');
+    // The original YouTube tool also accepted legacy HTTP links; upgrade only known platform hosts.
+    if(u.protocol==='http:'&&!u.port&&platformHost.test(u.hostname))u.protocol='https:';
     if(u.protocol!=='https:'&&!(localOrigin&&u.origin===localOrigin&&/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(localOrigin)))throw new Error('仅支持 HTTPS 及本页面的本机测试文件');
     const h=u.hostname.toLowerCase(),p=u.pathname;
     let platform='';
@@ -35,7 +38,14 @@
   function splitLinks(value,localOrigin=''){
     const input=String(value||'');
     if(input.length>40000)return{items:[],errors:[{raw:'输入过长',message:'每批最多 10 个链接'}],duplicates:0};
-    const candidates=input.match(/https?:\/\/[^\s<>"'，。！？；、（）\[\]【】]+/gi)||[];
+    const fullPattern=/https?:\/\/[^\s<>"'，。！？；、（）\[\]【】]+/gi;
+    const full=[...input.matchAll(fullPattern)].map(m=>({value:m[0],index:m.index}));
+    // Mask full links before looking for a bare platform link, so a nested query or
+    // a hostile hostname containing youtube.com is never treated as a separate URL.
+    const masked=input.replace(fullPattern,m=>' '.repeat(m.length));
+    const barePattern=/(?:^|[\s，。！？；、（【(])((?:(?:www\.|m\.|mobile\.)?(?:youtube\.com|douyin\.com|tiktok\.com|bilibili\.com|x\.com|twitter\.com)|youtu\.be|v\.douyin\.com|vm\.tiktok\.com|vt\.tiktok\.com|b23\.tv)\/[^\s<>"'，。！？；、（）\[\]【】]+)/gi;
+    const bare=[...masked.matchAll(barePattern)].map(m=>({value:'https://'+m[1],index:m.index+m[0].length-m[1].length}));
+    const candidates=[...full,...bare].sort((a,b)=>a.index-b.index).map(m=>m.value);
     const items=[],errors=[],seen=new Set();let duplicates=0;
     if(!candidates.length&&input.trim())errors.push({raw:input.slice(0,120),message:'没有找到 HTTPS 链接'});
     for(const c of candidates){const raw=c.replace(/[),.;!?]+$/,'');

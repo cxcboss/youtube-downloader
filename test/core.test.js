@@ -35,3 +35,13 @@ test('silent format never chooses multiplexed audio; resolution bounded',()=>{
  assert.throws(()=>formatSelector('best;rm'));
  assert.equal(safeName('../evil.mp4'),'_evil.mp4')
 });
+
+test('preserves original schemeless and HTTP YouTube input without matching embedded hostile links',()=>{
+ const r=splitLinks(`youtu.be/dQw4w9WgXcQ
+http://youtube.com/watch?v=dQw4w9WgXcQ
+抖音 v.douyin.com/Example/`);
+ assert.equal(r.items.length,2);assert.equal(r.duplicates,1);
+ assert.equal(r.items[0].url,'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+ const bad=splitLinks('https://evil.example/?q=youtube.com/watch?v=dQw4w9WgXcQ evil.example/youtu.be/dQw4w9WgXcQ');
+ assert.equal(bad.items.length,0);
+});

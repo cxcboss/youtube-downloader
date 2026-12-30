@@ -1,6 +1,6 @@
-# VideoDock · 视频下载台
+# 视频下载器
 
-原 `youtube-downloader` 项目的 v2 改造。在线入口与陈信成的应用下载中心共用 GitHub Pages：
+原 `youtube-downloader` 项目的 v2 功能升级，保留原版深色 Material 3 界面与操作。在线入口与陈信成的应用下载中心共用 GitHub Pages：
 
 **https://cxcboss.github.io/home/data/video-downloader/**
 
@@ -44,6 +44,6 @@ Windows / Linux：按 [Node.js](https://nodejs.org/)、[yt-dlp](https://github.c
 npm test
 ```
 
-测试使用自制无音轨 `public/sample.mp4`（320×180，2 秒）与替身进程覆盖链接解析、格式策略、错误、授权、队列、取消、CORS、配对、文件实际返回和重复保存。不从第三方平台获取受保护的媒体，故不把替身进程的验证当平台实测。在线示例按钮可直接验证浏览器原文件保存。各平台行为受公开授权、当前解析器与网络影响，不承诺所有详情页可下载。旧版 UI 与 API 不再兼容，原版本仍可从 Git 历史查看。
+测试使用自制无音轨 `public/sample.mp4`（320×180，2 秒）与替身进程覆盖链接解析、格式策略、错误、授权、队列、取消、CORS、配对、文件实际返回和重复保存。不从第三方平台获取受保护的媒体，故不把替身进程的验证当平台实测。设置 → 本机引擎 → 安装与帮助 → 静音示例，可直接验证浏览器原文件保存。各平台行为受公开授权、当前解析器与网络影响，不承诺所有详情页可下载。旧版 UI 与 API 不再兼容，原版本仍可从 Git 历史查看。
 
 MIT
