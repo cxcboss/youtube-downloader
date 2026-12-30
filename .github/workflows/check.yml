@@ -23,6 +23,7 @@ jobs:
         run: docker run --rm -v "$PWD:/suite:ro" -w /suite video-service node --test test/bridge.test.js test/core.test.js
       - name: Check production health
         run: |
-          docker run --rm -d --name video -p 127.0.0.1:10000:10000 video-service
-          curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:10000/healthz | grep '"version":3'
-          docker stop video
+          docker run -d --name video -p 127.0.0.1:10000:10000 video-service
+          trap 'docker logs video && docker rm -f video' EXIT
+          curl --retry 8 --retry-all-errors --retry-delay 1 --max-time 3 -fsS http://127.0.0.1:10000/healthz -o /tmp/health.json
+          grep '"version":3' /tmp/health.json
