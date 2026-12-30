@@ -7,7 +7,8 @@
 ## 运行方式
 
 - Pages 只运行网页。X 的公开帖子编号交给 [FxEmbed](https://github.com/FxEmbed/FxEmbed/wiki/Status-Fetch-API) 查询，浏览器从 video.twimg.com 读取最高分辨率的 MP4。普通 HTTPS 直链需允许跨域读取。直下每个文件最多 256 MiB，使用 [Mediabunny](https://github.com/Vanilagy/mediabunny) 检查视频轨和音轨。
-- 抖音、B 站、YouTube 等平台需要服务端。前端用 public/app.js 的 cloud 指定服务地址，留空时 Pages 只能使用浏览器直下。解析失败、登录验证、地域限制、付费或无音轨都会明确提示。当前不支持无链接且无视频编号的纯口令。
+- TikTok 使用 TikWM 查询公开作品的高清和备用地址，抖音用自建 Cloudflare Worker 打开公开分享页，读取页面提供的视频地址。短链会先由 Worker 尝试展开。Worker 不保存或转发视频正文，浏览器直接下载媒体并检查音视频轨。只向解析服务发送清理后的链接，不发送原始分享文案、查询跟踪参数和 Cookie。Cloudflare Browser Run 免费额度及平台限制会影响可用性。Worker 的代码在 resolver/，使用 Wrangler 在此目录部署。部署到其他地址时同步修改 public/app.js 的 shareLookup。
+- B 站、YouTube 及其他平台的备用下载路径需要容器服务端。前端用 public/app.js 的 cloud 指定服务地址，留空时 Pages 可使用 TikTok、抖音、X 及符合条件的视频直链。解析失败、登录验证、地域限制、付费或无音轨都会明确提示。当前不支持无链接且无视频编号的纯口令。
 - 本机使用 Node.js 22.13+、yt-dlp（含默认组件）、FFmpeg 和 ffprobe。执行 `npm start` 后打开 http://127.0.0.1:3001/ 。默认仅监听本机。
 - 服务按可获取的分辨率、帧率等排序，使用 bv*+ba/b，优先保留原始编码和有声 MP4。必要时用 FFmpeg 合并，无法无损封装 MP4 时保留原容器。ffprobe 检查文件时长、画面和音轨，不能保证原音轨有可听内容。服务端单个文件上限 1 GiB，处理限时 20 分钟，文件生成后约 15 分钟过期。平台向访客开放的最高画质可能低于会员画质。
 

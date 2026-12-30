@@ -103,3 +103,15 @@ test('share links with escaped domains and misleading Markdown captions use the 
   assert.ok(!batch.items[1].url.includes('secret'));
   assert.deepEqual(batch.errors, []);
 });
+test('TikTok long links, mobile clips, embed IDs and short links beside Douyin', () => {
+  const group = splitLinks(
+    '抖音 https://v.douyin.com/abc1/https://vm.tiktok.com/AbC/https://vt.tiktok.com/TestU/https://tiktok.com/t/abc123/https://m.tiktok.com/v/123456789.htmlhttps://www.tiktok.com/@some.name/video/999999991?_r=1',
+  );
+  assert.deepEqual(
+    group.items.map((v) => v.platform),
+    ['douyin', 'tiktok', 'tiktok', 'tiktok', 'tiktok', 'tiktok'],
+  );
+  assert.equal(group.items[4].url, 'https://www.tiktok.com/@_/video/123456789');
+  assert.equal(group.items[5].url, 'https://www.tiktok.com/@some.name/video/999999991');
+  assert.deepEqual(group.errors, []);
+});

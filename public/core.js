@@ -45,8 +45,13 @@
     ) {
       return item('x', 'x.com/i/status/' + m[1] + (m[2] || ''));
     }
-    if (/^(?:(?:www|m)\.)?tiktok\.com$/.test(h) && /^\/@[\w.-]+\/video\/\d+\/?$/.test(p))
-      return item('tiktok', 'www.tiktok.com' + p);
+    if (/^(?:(?:www|m)\.)?tiktok\.com$/.test(h)) {
+      if (/^\/@[\w.-]+\/video\/\d+\/?$/.test(p))
+        return item('tiktok', 'www.tiktok.com' + p.replace(/\/$/, ''));
+      if (/^\/t\/[\w-]+\/?$/.test(p)) return item('tiktok', 'www.tiktok.com' + p);
+      if ((m = p.match(/^\/(?:v|share\/video|embed\/v2|player\/v1)\/(\d{8,24})(?:\.html)?\/?$/)))
+        return item('tiktok', 'www.tiktok.com/@_/video/' + m[1]);
+    }
     const short = {
       'b23.tv': 'bilibili',
       'v.douyin.com': 'douyin',
@@ -54,7 +59,7 @@
       'vt.tiktok.com': 'tiktok',
     }[h];
     if (typeof short === 'string' && /^\/[\w-]{1,100}\/?$/.test(p)) return item(short, h + p);
-    if (h === 'www.tiktok.com' && /^\/t\/[\w-]+\/?$/.test(p)) return item('tiktok', h + p);
+
     const local =
       localOrigin === u.origin && /^http:\/\/(?:localhost|127\.0\.0\.1)(:\d+)?$/.test(localOrigin);
     if (

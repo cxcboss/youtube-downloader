@@ -81,11 +81,111 @@ async function resolveX(url, show) {
   file.name = 'X-' + id + (part ? '-' + part : '') + '.mp4';
   return file;
 }
+async function shareLookup(url) {
+  const r = await fetch('https://cxcboss-video-links.1967994768.workers.dev/resolve', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url }),
+    signal: AbortSignal.timeout(45000),
+    credentials: 'omit',
+    referrerPolicy: 'no-referrer',
+  });
+  if (r.status === 429) throw Error('请求频繁，请稍后重试');
+  if (!r.ok) throw Error('分享页暂时无法读取');
+  return r.json();
+}
+async function resolveDouyin(url, show) {
+  const data = await shareLookup(url);
+  const expected = new URL(url).pathname.match(/\/video\/(\d+)/)?.[1];
+  if (!/^\d{15,22}$/.test(data.id) || (expected && expected !== data.id) || !Array.isArray(data.urls))
+    throw Error('抖音分享链接无效');
+  let last;
+  for (const value of data.urls.slice(0, 4)) {
+    try {
+      const u = new URL(value);
+      if (
+        u.protocol !== 'https:' ||
+        u.username ||
+        u.password ||
+        u.port ||
+        !u.hostname.endsWith('.douyinvod.com')
+      )
+        continue;
+      const file = await direct(u.href, show);
+      file.name = '抖音-' + data.id + '.mp4';
+      return file;
+    } catch (e) {
+      last = e;
+    }
+  }
+  throw last || Error('抖音未提供可下载视频');
+}
+
+let nextTikTok = 0;
+async function resolveTikTok(url, show) {
+  // Only send a canonical public URL, stripped of tracking and share text.
+  if (!new URL(url).pathname.includes('/video/')) {
+    const long = await shareLookup(url).catch(() => null);
+    if (long?.url) {
+      const item = VideoRules.classify(long.url);
+      if (item.platform === 'tiktok') url = item.url;
+    }
+  }
+  const target = new URL('https://www.tikwm.com/api/');
+  target.searchParams.set('url', url);
+  target.searchParams.set('hd', '1');
+  const expected = new URL(url).pathname.match(/\/video\/(\d+)/)?.[1];
+  const slot = Math.max(Date.now(), nextTikTok);
+  nextTikTok = slot + 1300;
+  if (slot > Date.now()) await wait(slot - Date.now());
+  const response = await fetch(target, {
+    credentials: 'omit',
+    referrerPolicy: 'no-referrer',
+    signal: AbortSignal.timeout(22000),
+  });
+  if (!response.ok) throw Error('TikTok 暂时无法读取');
+  const { data, code } = await response.json();
+  if (code !== 0 || !data || !/^\d{8,24}$/.test(data.id) || (expected && data.id !== expected))
+    throw Error('TikTok 链接无法解析');
+  if (data.images?.length) throw Error('暂不支持图集');
+  const urls = new Set();
+  for (const value of [data.hdplay, data.play, data.wmplay]) {
+    if (!value) continue;
+    let candidate;
+    try {
+      candidate = new URL(value, 'https://www.tikwm.com/');
+    } catch {
+      continue;
+    }
+    if (candidate.protocol !== 'https:' || candidate.username || candidate.password || candidate.port)
+      continue;
+    if (
+      !/(^|\.)(tiktokcdn(-us|-eu)?\.com|tiktokv\.com|tiktok\.com|tikwm\.com|ibytedtos\.com|byteoversea\.com)$/.test(
+        candidate.hostname,
+      )
+    )
+      continue;
+    urls.add(candidate.href);
+  }
+  let lastError;
+  for (const candidate of urls) {
+    try {
+      const file = await direct(candidate, show);
+      file.name = 'TikTok-' + data.id + '.mp4';
+      return file;
+    } catch (e) {
+      lastError = e;
+    }
+  }
+  throw lastError || Error('TikTok 没有可用视频');
+}
+
 async function prepare(item, show) {
   if (item.kind === 'direct') return direct(item.url, show);
-  if (item.platform === 'x') {
+  const resolve = { x: resolveX, tiktok: resolveTikTok, douyin: resolveDouyin }[item.platform];
+  if (resolve) {
     try {
-      return await resolveX(item.url, show);
+      return await resolve(item.url, show);
     } catch (e) {
       if (!backend) throw e;
     }

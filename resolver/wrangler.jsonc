@@ -1,0 +1,12 @@
+{
+  "name": "cxcboss-video-links",
+  "main": "index.mjs",
+  "compatibility_date": "2026-04-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "browser": { "binding": "BROWSER" },
+  "ratelimits": [
+    { "name": "RATE", "namespace_id": "46219961", "simple": { "limit": 10, "period": 60 } },
+  ],
+  "observability": { "enabled": false },
+}
