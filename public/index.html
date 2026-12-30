@@ -66,7 +66,8 @@
                 <select id="downloadMethod">
                     <option value="auto" selected>自动选择（推荐）</option>
                     <option value="direct">浏览器直下 · 视频文件</option>
-                    <option value="local">本机引擎 · 平台详情链接</option>
+                    <option value="local">平台下载</option>
+                    <option value="compatible">兼容下载（FFmpeg）</option>
                     <option value="official">官方保存 · 原平台入口</option>
                 </select>
             </div>
@@ -78,19 +79,14 @@
                 </select>
             </div>
             <details class="engine-details" id="engineDetails">
-                <summary>本机引擎 · <span id="connectionText">未连接</span></summary>
-                <p id="engineMessage" aria-live="polite">平台详情链接需要运行本机引擎；直接视频文件无需安装。</p>
-                <label for="pairCode" class="link-count">本机配对码</label>
-                <input id="pairCode" placeholder="终端中的临时配对码" type="password" autocomplete="off" spellcheck="false">
-                <div class="engine-buttons"><button class="btn btn-tonal" id="connectButton" type="button">连接</button><button class="btn btn-text" id="disconnectButton" type="button" hidden>断开</button></div>
+                <summary>下载器说明</summary>
+                <p id="engineMessage" aria-live="polite">直接视频文件可在网页保存；平台视频使用原版同源下载服务。</p>
+                <p id="connectionText" hidden></p>
                 <details id="helpDetails"><summary>安装与帮助</summary>
-                    <p>安装 Node.js 20+、<a href="https://github.com/yt-dlp/yt-dlp#installation" target="_blank" rel="noopener noreferrer">yt-dlp</a> 和 <a href="https://ffmpeg.org/download.html" target="_blank" rel="noopener noreferrer">FFmpeg</a> 后，下载源码并启动引擎。Mac 示例：</p>
-                    <pre><code>brew install node yt-dlp ffmpeg
-git clone https://github.com/cxcboss/youtube-downloader.git
-cd youtube-downloader
-npm start</code></pre>
-                    <p>GitHub Pages 无解析后端。平台允许下载的本人或授权素材才可处理；登录、付费、受保护的内容请使用官方方式。直接文件保持原文件（含已有音轨），仅在有相应授权时下载。</p>
-                    <div class="help-links"><a href="https://github.com/cxcboss/youtube-downloader" target="_blank" rel="noopener noreferrer">源码及完整说明</a><a href="http://127.0.0.1:3001/" target="_blank" rel="noopener noreferrer">本机版</a><button class="btn btn-text" id="sampleButton" type="button">静音示例</button></div>
+                    <p>原项目的下载、解析和合成都由运行中的 Node.js 服务完成。安装 Node.js 20+、<a href="https://github.com/yt-dlp/yt-dlp#installation" target="_blank" rel="noopener noreferrer">yt-dlp</a>、<a href="https://ffmpeg.org/download.html" target="_blank" rel="noopener noreferrer">FFmpeg</a>，项目目录运行：</p>
+                    <pre><code>npm start</code></pre>
+                    <p>直接打开本机下载器即可，无需配对。仅处理本人或获准下载的素材，平台限制以官方功能为准。</p>
+                    <div class="help-links"><a href="https://github.com/cxcboss/youtube-downloader" target="_blank" rel="noopener noreferrer">源码及安装说明</a><a id="localLink" href="http://127.0.0.1:3001/" target="_blank" rel="noopener noreferrer">打开下载器</a><button class="btn btn-text" id="sampleButton" type="button">静音示例</button></div>
                 </details>
             </details>
         </div>

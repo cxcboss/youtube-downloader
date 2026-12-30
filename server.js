@@ -4,7 +4,7 @@ const http=require('node:http'), fs=require('node:fs'), fsp=require('node:fs/pro
 const path=require('node:path'),os=require('node:os'),crypto=require('node:crypto');
 const {spawn,spawnSync}=require('node:child_process');
 const {classify,formatSelector,safeName}=require('./public/core.js');
-const VERSION='2.0.0', LIVE_ORIGIN='https://cxcboss.github.io', MAX_FILES=12, LIMIT=2*1024**3, TTL=30*60*1000;
+const VERSION='2.0.1', MAX_FILES=12, LIMIT=2*1024**3, TTL=30*60*1000;
 const ACTIVE=new Set(['queued','preparing','downloading','merging']);
 const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.mp4':'video/mp4','.webm':'video/webm','.mkv':'video/x-matroska','.mov':'video/quicktime','.m4v':'video/mp4','.ogv':'video/ogg'};
 function timingEqual(a,b){const x=Buffer.from(String(a||'')),y=Buffer.from(String(b||''));return x.length===y.length&&crypto.timingSafeEqual(x,y)}
@@ -12,7 +12,7 @@ function availability(cmd){return spawnSync(cmd,['--version'],{stdio:'ignore',ti
 function ffmpegAvailable(){return spawnSync('ffmpeg',['-version'],{stdio:'ignore',timeout:5000}).status===0}
 function downloadArgs(job){
   return ['--ignore-config','--no-cookies','--no-cookies-from-browser','--no-playlist','--no-cache-dir','--no-mtime','--no-write-info-json','--no-write-comments','--no-write-thumbnail','--no-write-subs','--no-write-auto-subs','--no-overwrites','--no-color','--socket-timeout','20','--retries','2','--fragment-retries','2',
-    '--max-filesize','1G','--no-live-from-start','--format',formatSelector(job.quality,job.audio),'--format-sort','res,fps,vbr','--merge-output-format','mkv','--progress','--newline','--progress-template','download:PROGRESS %(progress._percent_str)s','--output',path.join(job.dir,'video.%(ext)s'),'--',job.url];
+    '--max-filesize','1G','--no-live-from-start','--format',formatSelector(job.quality,job.audio),'--format-sort','res,fps,vbr','--merge-output-format','mp4/mkv',...(job.transport==='ffmpeg'?['--downloader','ffmpeg']:[]),'--progress','--newline','--progress-template','download:PROGRESS %(progress._percent_str)s','--output',path.join(job.dir,'video.%(ext)s'),'--',job.url];
 }
 function cleanError(stderr,audio){
   if(/drm|protected content/i.test(stderr))return '平台标记此内容受保护，已停止';
@@ -32,7 +32,7 @@ function createBridge(options={}){
   let active=null,port=options.port||3001,closing=false;
   const localOrigin=()=>`http://127.0.0.1:${port}`;
   const hosts=()=>new Set([`127.0.0.1:${port}`,`localhost:${port}`]);
-  const allowedOrigins=()=>new Set([LIVE_ORIGIN,localOrigin(),`http://localhost:${port}`]);
+  const allowedOrigins=()=>new Set([localOrigin(),`http://localhost:${port}`]);
   function view(j){return {id:j.id,platform:j.platform,status:j.status,progress:j.progress,message:j.message,name:j.name||null,size:j.size||null,downloadUrl:j.status==='ready'?`${localOrigin()}/files/${j.id}/${j.ticket}`:null}}
   function clean(j){try{fs.rmSync(j.dir,{recursive:true,force:true})}catch{}}
   function finish(j,state,message){j.status=state;j.message=message;j.updated=Date.now();if(state!=='ready')clean(j)}
@@ -85,7 +85,7 @@ function createBridge(options={}){
   }
   const server=http.createServer(async(req,res)=>{
     const origin=req.headers.origin||'';
-    res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('Cache-Control','no-store');
+    res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Content-Security-Policy',"frame-ancestors 'none'");res.setHeader('Referrer-Policy','no-referrer');res.setHeader('Cache-Control','no-store');
     if(!hosts().has(req.headers.host))return json(res,403,{error:'拒绝非回环地址'});
     if(origin&&!allowedOrigins().has(origin))return json(res,403,{error:'拒绝未授权来源'});
     if(origin){res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Vary','Origin');res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS');res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization');if(req.headers['access-control-request-private-network']==='true')res.setHeader('Access-Control-Allow-Private-Network','true')}
@@ -106,20 +106,29 @@ function createBridge(options={}){
     }
     if(!p.startsWith('/api/v2/'))return json(res,404,{error:'接口不存在，请更新网页和本机引擎'});
     if(req.method==='GET'&&p==='/api/v2/health')return json(res,200,{service:'local-video-bridge',version:VERSION,paired:false,engines});
-    if(!timingEqual(req.headers.authorization,'Bearer '+token))return json(res,401,{error:'需要本机配对码'});
+    // The original local website is same-origin. Give that page an ephemeral
+    // session automatically, without permitting a cross-origin page to read it.
+    if(req.method==='POST'&&p==='/api/v2/local-session'){
+      const expected='http://'+req.headers.host,site=req.headers['sec-fetch-site'];
+      if(origin!==expected||req.headers['x-video-session']!=='1'||(site&&site!=='same-origin'))return json(res,403,{error:'仅本机同源页面可建立会话'});
+      return json(res,200,{service:'local-video-bridge',version:VERSION,token,engines});
+    }
+
+    if(!timingEqual(req.headers.authorization,'Bearer '+token))return json(res,401,{error:'下载会话已失效'});
     if(req.method==='GET'&&p==='/api/v2/status')return json(res,200,{service:'local-video-bridge',version:VERSION,paired:true,engines,queue:[...jobs.values()].map(view)});
     if(req.method==='POST'&&p==='/api/v2/jobs'){
       try{
         const input=await readJson(req);
-        if(input.authorized!==true||typeof input.audio!=='boolean')throw Error('请确认视频及所选音频的下载授权');
+        if(input.requested!==true||typeof input.audio!=='boolean')throw Error('无效下载请求');
         if(!engines.ytDlp)throw Error('未安装 yt-dlp，按网页的本机引擎说明安装后重启');
         if(input.audio&&!engines.ffmpeg)throw Error('合并原声需要 FFmpeg');
+        const transport=input.transport||'native';if(!['native','ffmpeg'].includes(transport))throw Error('不支持的下载模式');if(transport==='ffmpeg'&&!engines.ffmpeg)throw Error('兼容模式需要 FFmpeg');if(transport==='ffmpeg'&&!input.audio)throw Error('兼容模式可能读取混合音轨；无原声授权时请选择自动下载。');
         const item=classify(input.url);if(item.kind!=='platform')throw Error('本机引擎仅接受已识别平台的视频详情链接，直接文件可使用浏览器模式');
         const quality=input.quality||'best';formatSelector(quality,input.audio);
         sweep();if(jobs.size>=MAX_FILES||usage()>LIMIT)throw Error('本机队列已满，请取消旧任务或等待文件过期');
-        const dupe=[...jobs.values()].find(j=>j.url===item.url&&j.quality===quality&&j.audio===input.audio&&(ACTIVE.has(j.status)||j.status==='ready'));if(dupe)return json(res,200,view(dupe));
+        const dupe=[...jobs.values()].find(j=>j.url===item.url&&j.quality===quality&&j.audio===input.audio&&j.transport===transport&&(ACTIVE.has(j.status)||j.status==='ready'));if(dupe)return json(res,200,view(dupe));
         const id=crypto.randomUUID(),dir=path.join(root,id);fs.mkdirSync(dir,{mode:0o700});
-        const j={id,dir,url:item.url,platform:item.platform,quality,audio:input.audio,status:'queued',message:'加入下载队列',progress:0,updated:Date.now()};
+        const j={id,dir,url:item.url,platform:item.platform,quality,audio:input.audio,transport,status:'queued',message:'加入下载队列',progress:0,updated:Date.now()};
         jobs.set(id,j);pump();return json(res,202,view(j));
       }catch(e){return json(res,400,{error:e.message||'无效请求'})}
     }
@@ -135,7 +144,7 @@ function createBridge(options={}){
     close:async()=>{closing=true;clearInterval(timer);for(const j of jobs.values())stop(j);if(server.listening)await new Promise(resolve=>server.close(resolve));if(!active)fs.rmSync(root,{recursive:true,force:true});else{const t=setInterval(()=>{if(!active){clearInterval(t);fs.rmSync(root,{recursive:true,force:true})}},200);t.unref()}}};
 }
 if(require.main===module){
-  const bridge=createBridge();bridge.listen().then(port=>{console.log(`本机引擎 v${VERSION} · http://127.0.0.1:${port}/\n配对码（仅填入本人下载网页，不要分享）：\n${bridge.token}\nyt-dlp: ${bridge.engines.ytDlp?'已安装':'未安装'} · FFmpeg: ${bridge.engines.ffmpeg?'已安装':'未安装'}\n仅监听本机；停止请按 Ctrl+C。`)},err=>{console.error('无法监听本机端口：'+err.message);process.exitCode=1});
+  const bridge=createBridge();bridge.listen().then(port=>{console.log(`视频下载器 v${VERSION} · http://127.0.0.1:${port}/\n直接打开上述本机网页即可使用，无需配对。\nyt-dlp: ${bridge.engines.ytDlp?'已安装':'未安装'} · FFmpeg: ${bridge.engines.ffmpeg?'已安装':'未安装'}\n仅监听本机；停止请按 Ctrl+C。`)},err=>{console.error('无法监听本机端口：'+err.message);process.exitCode=1});
   for(const sig of ['SIGINT','SIGTERM'])process.once(sig,async()=>{await bridge.close();process.exitCode=0});
 }
 module.exports={createBridge,downloadArgs,cleanError};

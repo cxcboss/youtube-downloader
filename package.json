@@ -1,6 +1,6 @@
 {
   "name": "youtube-downloader",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
   "description": "Authorized multi-platform video workspace and loopback-only local companion",
   "main": "server.js",

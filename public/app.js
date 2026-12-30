@@ -1,7 +1,8 @@
 'use strict';
 (function(){
 const V=window.VideoRules,$=id=>document.getElementById(id);
-const base=(['localhost','127.0.0.1'].includes(location.hostname)&&location.port)?location.origin:'http://127.0.0.1:3001';
+const isLocal=['localhost','127.0.0.1'].includes(location.hostname)&&location.protocol==='http:';
+const base=isLocal?location.origin:'http://127.0.0.1:3001';
 const state={method:'auto',quality:'best',audio:false,token:'',connected:false,engines:null,jobs:[],busy:false,nextId:0};
 const endStates=new Set(['ready','saved','error','cancelled','official','blocked']);
 const labels={queued:'等待下载',preparing:'准备下载',downloading:'下载中',merging:'合并中',ready:'✓ 准备就绪',saved:'✓ 已交给浏览器',error:'未完成',cancelled:'已取消',official:'官方保存',blocked:'需要其他方式'};
@@ -11,7 +12,7 @@ let snackbarTimer=null;
 function msg(text){const el=$('snackbar');clearTimeout(snackbarTimer);el.textContent=text||'';el.classList.toggle('active',Boolean(text));if(text)snackbarTimer=setTimeout(()=>el.classList.remove('active'),3200)}
 function readLinks(){return V.splitLinks($('urlInput').value,location.origin)}
 function updateCount(){const r=readLinks();$('linkCount').textContent=r.items.length||r.errors.length?`已识别 ${r.items.length} 个链接${r.duplicates?' · '+r.duplicates+' 条重复':''}${r.errors.length?' · '+r.errors.length+' 条需检查':''}`:'';return r}
-const qualityValues=['best','2160','1440','1080','720','480','360'],methodValues=['auto','direct','local','official'];
+const qualityValues=['best','2160','1440','1080','720','480','360'],methodValues=['auto','direct','local','compatible','official'];
 function loadSettings(){
   try { const saved=JSON.parse(localStorage.getItem(SETTINGS_KEY)||localStorage.getItem('yt-downloader-settings')||'{}');
     const q=saved.quality||String(saved.defaultQuality||'').replace(/^highest$/,'best').replace(/p$/,'');
@@ -40,7 +41,7 @@ $('sampleButton').addEventListener('click',()=>{$('urlInput').value=new URL('sam
 function node(tag,cn,text){const e=document.createElement(tag);if(cn)e.className=cn;if(text!==undefined)e.textContent=text;return e}
 function button(text,on,cls){const e=node('button',cls,text);e.type='button';e.addEventListener('click',on);return e}
 function anchor(text,url,cls){const e=node('a',cls,text);e.href=url;if(!url.startsWith('#'))e.target='_blank';e.rel='noopener noreferrer';e.referrerPolicy='no-referrer';return e}
-function updateConnection(){$('connectionText').textContent=state.connected?'已连接':'未连接';$('disconnectButton').hidden=!state.connected;$('connectButton').textContent=state.connected?'重新连接':'连接'}
+function updateConnection(){$('connectionText').textContent=state.connected?'已连接':'未连接';if(isLocal)$('engineMessage').textContent=state.connected?'下载服务已就绪。':'本机下载服务尚未就绪。'}
 async function api(p,{method='GET',body,timeout=6000}={}){
   const headers={Authorization:'Bearer '+state.token};if(body!==undefined)headers['Content-Type']='application/json';
   const ac=new AbortController(),t=setTimeout(()=>ac.abort(),timeout);
@@ -49,25 +50,32 @@ async function api(p,{method='GET',body,timeout=6000}={}){
     if(!response.ok){const e=Error(json.error||('本机错误 '+response.status));e.status=response.status;throw e}return json
   }finally{clearTimeout(t)}
 }
-function disconnect(text){state.token='';state.connected=false;state.engines=null;updateConnection();$('pairCode').value='';$('engineMessage').textContent=text||'已断开配对；运行中的本机任务不会自动取消。重新配对后可恢复查看。';}
-async function connect(){
-  const code=$('pairCode').value.trim()||state.token;if(!/^[A-Za-z0-9_-]{32}$/.test(code)){$('engineMessage').textContent='请粘贴终端显示的完整 32 位本机配对码。';$('pairCode').focus();return}
-  state.token=code;$('engineMessage').textContent='正在连接本人设备 127.0.0.1…';$('connectButton').disabled=true;
-  try{const data=await api('status');if(data.service!=='local-video-bridge'||!data.paired)throw Error('未匹配本机引擎');
-    state.connected=true;state.engines=data.engines;$('pairCode').value='';updateConnection();
-    $('engineMessage').textContent='连接成功 · yt-dlp '+(data.engines.ytDlp?'可用':'未安装')+' · FFmpeg '+(data.engines.ffmpeg?'可用':'未安装')+'。链接不会被转发到第三方解析服务。';
-    for(const serverJob of data.queue||[]){
-      let j=state.jobs.find(x=>x.remoteId===serverJob.id);
-      if(!j){j={id:++state.nextId,remoteId:serverJob.id,item:{platform:serverJob.platform,name:V.PLATFORMS[serverJob.platform]?.name||'本机任务',kind:'platform'},method:'local',status:'queued'};state.jobs.unshift(j)}
-      applyRemote(j,serverJob);if(!endStates.has(j.status)&&!j.polling)poll(j)
-    }
-    render();
-  }catch(e){disconnect(e.status===401?'配对码不正确或引擎已重启。请重新复制终端中的配对码。':'未能连接本机引擎。请确认已运行 npm start、浏览器允许访问本机网络；也可以打开本机版页面。')}
-  finally{$('connectButton').disabled=false}
+let sessionPromise=null;
+function disconnect(text){state.token='';state.connected=false;state.engines=null;updateConnection();if(text)$('engineMessage').textContent=text}
+async function connectLocal(){
+  if(!isLocal)return false;if(sessionPromise)return sessionPromise;if(state.connected)return true;
+  sessionPromise=(async()=>{
+    try{
+      const ac=new AbortController(),timeout=setTimeout(()=>ac.abort(),2500);let response;
+      try{response=await fetch(base+'/api/v2/local-session',{method:'POST',headers:{'X-Video-Session':'1'},credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',redirect:'error',signal:ac.signal})}finally{clearTimeout(timeout)}
+      if(!response.ok)throw Error('服务未就绪');const data=await response.json();
+      if(data.service!=='local-video-bridge'||typeof data.token!=='string')throw Error('服务版本不匹配');
+      state.token=data.token;state.engines=data.engines;
+      const status=await api('status');state.connected=true;updateConnection();
+      for(const serverJob of status.queue||[]){
+        let j=state.jobs.find(x=>x.remoteId===serverJob.id);
+        if(!j){j={id:++state.nextId,remoteId:serverJob.id,item:{platform:serverJob.platform,name:V.PLATFORMS[serverJob.platform]?.name||'下载任务',kind:'platform'},method:'local',status:'queued'};state.jobs.unshift(j)}
+        applyRemote(j,serverJob);if(!endStates.has(j.status)&&!j.polling)poll(j)
+      }
+      render();return true
+    }catch{disconnect('下载服务未就绪，请启动项目的 npm start。');return false}
+    finally{sessionPromise=null}
+  })();return sessionPromise
 }
-$('connectButton').addEventListener('click',connect);
-$('pairCode').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();connect()}});
-$('disconnectButton').addEventListener('click',()=>disconnect());
+function localUrl(items){
+  const values=items.filter(x=>x?.kind==='platform').map(x=>x.url);
+  return 'http://127.0.0.1:3001/'+(values.length?'#links='+encodeURIComponent(values.join('\n')):'')
+}
 function render(){
   state.jobs=state.jobs.filter(j=>{if(!j.clearWhenEnded||!endStates.has(j.status))return true;if(j.blobUrl)URL.revokeObjectURL(j.blobUrl);return false});
   $('downloadList').hidden=state.jobs.length===0;const queue=$('downloadListContent');queue.replaceChildren();
@@ -82,8 +90,8 @@ function render(){
     }
     if(j.item.url&&j.item.kind==='platform'&&['official','blocked','error','cancelled'].includes(j.status)){
       const platform=V.PLATFORMS[j.item.platform];
-      if(j.status==='blocked'&&!state.connected)controls.append(button('连接引擎',()=>openSettings(true),'btn-download-small'));
-      else if(j.status==='blocked'&&state.connected)controls.append(button('重新下载',()=>retryLocal(j),'btn-download-small'));
+      if(j.status==='blocked'&&!isLocal)controls.append(anchor('打开下载器',localUrl(j.batchLinks||[j.item]),'btn-download-small'));
+      else if(j.status==='blocked'&&isLocal)controls.append(button('重新下载',()=>retryLocal(j),'btn-download-small'));
       controls.append(anchor('打开原视频',j.item.url,'btn-download-small secondary-action'));
       if(platform)controls.append(anchor('官方保存',platform.official,'btn-download-small secondary-action'));
     }
@@ -130,27 +138,29 @@ function applyRemote(j,data){
     j.message='已准备文件；如未自动保存，可点击保存文件。'
   }
 }
-async function retryLocal(j){j.method='local';j.quality=state.quality;j.audio=state.audio;j.cancelled=false;j.didAutoSave=false;j.remoteId=null;await local(j)}
+async function retryLocal(j){j.method=state.method==='compatible'?'compatible':'local';j.quality=state.quality;j.audio=state.audio;j.cancelled=false;j.didAutoSave=false;j.remoteId=null;await local(j)}
 async function local(j){
   if(j.item.kind!=='platform'){blocked(j,'直接视频文件无需本机引擎，请选择浏览器直下。');return}
-  if(!state.connected){blocked(j,'平台链接需要本机引擎，或使用官方保存。');return}
-  if(!state.engines?.ytDlp){blocked(j,'本机没有安装 yt-dlp，请安装后重启引擎；可先使用官方保存。');return}
-  if(j.audio&&!state.engines?.ffmpeg){blocked(j,'保留原声需要本机 FFmpeg。安装后重启引擎。');return}
+  if(!isLocal){blocked(j,'平台视频需用原版下载服务。');return}
+  if(!state.connected&&!await connectLocal()){blocked(j,'下载服务尚未运行，请先启动 npm start。');return}
+  if(!state.engines?.ytDlp){blocked(j,'尚未安装 yt-dlp，请按设置中的说明安装。');return}
+  if(j.method==='compatible'&&!j.audio){blocked(j,'兼容模式可能读取混合音轨；无原声授权时请选择自动下载。');return}
+  if((j.audio||j.method==='compatible')&&!state.engines?.ffmpeg){blocked(j,'当前模式需要 FFmpeg。');return}
   j.progress=0;j.autoSave=true;updateJob(j,'preparing','正在准备下载');
-  try{const data=await api('jobs',{method:'POST',body:{url:j.item.url,quality:j.quality,audio:j.audio,authorized:true}});applyRemote(j,data);render();if(j.cancelled){await cancel(j)}else if(!endStates.has(j.status))poll(j)}
-  catch(e){if(e.status===401)disconnect('本机配对已失效，请重新连接。');updateJob(j,'error',e.message||'本机请求失败')}
+  try{const data=await api('jobs',{method:'POST',body:{url:j.item.url,quality:j.quality,audio:j.audio,transport:j.method==='compatible'?'ffmpeg':'native',requested:true}});applyRemote(j,data);render();if(j.cancelled){await cancel(j)}else if(!endStates.has(j.status))poll(j)}
+  catch(e){if(e.status===401)disconnect('下载服务已重启，请重试。');updateJob(j,'error',e.message||'本机请求失败')}
 }
 async function poll(j){
   if(j.polling)return;j.polling=true;
   try{while(!endStates.has(j.status)&&state.connected){
     await new Promise(resolve=>setTimeout(resolve,800));if(!state.connected)break;
     const data=await api('jobs/'+j.remoteId);applyRemote(j,data);render()
-  }}catch(e){if(e.status===401)disconnect('本机配对已失效，请重新连接。');updateJob(j,'error','无法读取本机任务状态，重新配对可恢复查看。')}
+  }}catch(e){if(e.status===401)disconnect('下载服务已重启，请重试。');updateJob(j,'error','无法读取任务状态，请重试。')}
   finally{j.polling=false}
 }
 async function cancel(j){
   j.cancelled=true;if(j.controller){j.controller.abort();return}
-  if(j.remoteId&&state.connected){try{applyRemote(j,await api('jobs/'+j.remoteId+'/cancel',{method:'POST'}));if(!endStates.has(j.status))j.message='正在取消任务…';render();if(!j.polling&&!endStates.has(j.status))poll(j)}catch{updateJob(j,'error','未能确认取消，请重新连接本机引擎查看')}}else if(j.method==='local'&&j.status==='preparing'){j.message='等待任务 ID 后取消…';render()}else updateJob(j,'cancelled','已取消');
+  if(j.remoteId&&state.connected){try{applyRemote(j,await api('jobs/'+j.remoteId+'/cancel',{method:'POST'}));if(!endStates.has(j.status))j.message='正在取消任务…';render();if(!j.polling&&!endStates.has(j.status))poll(j)}catch{updateJob(j,'error','未能确认取消，请重试')}}else if(['local','compatible'].includes(j.method)&&j.status==='preparing'){j.message='等待任务 ID 后取消…';render()}else updateJob(j,'cancelled','已取消');
 }
 async function clearAll(){
   $('urlInput').value='';updateCount();
@@ -169,7 +179,7 @@ async function run(){
   // As in the old interface, completed records are replaced when starting a new batch.
   // Retain any in-flight records so the user can still cancel them.
   state.jobs=state.jobs.filter(j=>{if(!endStates.has(j.status))return true;if(j.blobUrl)URL.revokeObjectURL(j.blobUrl);return false});
-  const items=parsed.items.map(item=>newJob(item,method,quality,audio));$('downloadBtn').disabled=true;state.busy=true;render();
+  const items=parsed.items.map(item=>newJob(item,method,quality,audio));const batchLinks=parsed.items.filter(item=>item.kind==='platform');for(const j of items)j.batchLinks=batchLinks;$('downloadBtn').disabled=true;state.busy=true;render();
   if(parsed.errors.length)msg('已添加有效链接；另有 '+parsed.errors.length+' 条未识别');
   for(const j of items){if(j.cancelled)continue;
     const use=method==='auto'?(j.item.kind==='direct'?'direct':'local'):method;j.method=use;
@@ -180,5 +190,12 @@ async function run(){
 $('downloadBtn').addEventListener('click',run);
 $('urlInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();run()}});
 window.addEventListener('pagehide',()=>{for(const j of state.jobs)if(j.blobUrl)URL.revokeObjectURL(j.blobUrl)});
-loadSettings();updateCount();updateConnection();render();
+loadSettings();
+if(isLocal&&location.hash.startsWith('#links=')){
+  try{const text=decodeURIComponent(location.hash.slice(7));if(text.length<=40000)$('urlInput').value=text}catch{}
+  // Only prefill; never start a download just because an external page opened this URL.
+  history.replaceState(null,'',location.pathname+location.search)
+}
+updateCount();updateConnection();render();if(isLocal)connectLocal();
+
 })();
