@@ -1,3 +1,4 @@
+import { packageTracks } from './streams.mjs';
 const origin = 'https://cxcboss.github.io';
 const headers = {
   'Access-Control-Allow-Origin': origin,
@@ -59,7 +60,10 @@ async function douyin(id, env) {
 }
 export default {
   async fetch(req, env) {
-    if (req.headers.get('Origin') !== origin || new URL(req.url).pathname !== '/resolve')
+    if (
+      req.headers.get('Origin') !== origin ||
+      !['/resolve', '/tracks'].includes(new URL(req.url).pathname)
+    )
       return reply({}, 403);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers });
     if (
@@ -71,9 +75,23 @@ export default {
     if (!(await env.RATE.limit({ key: req.headers.get('cf-connecting-ip') || 'default' })).success)
       return reply({}, 429);
     try {
-      const { url } = await req.json();
+      const { url, mode } = await req.json();
       if (typeof url !== 'string' || url.length > 260) return reply({}, 400);
       let u = new URL(url);
+      if (new URL(req.url).pathname === '/tracks') {
+        if (u.protocol !== 'https:' || u.username || u.password || u.port) return reply({}, 400);
+        try {
+          return await packageTracks(u, mode, headers);
+        } catch (e) {
+          const code =
+            /^(?:bili-(?:page|tracks)|youtube-page|youtube-login|youtube-unavailable|youtube-tracks|invalid|short|large|track-access)$/.test(
+              e.message,
+            )
+              ? e.message
+              : 'unavailable';
+          return reply({ error: code }, 422);
+        }
+      }
       if (
         valid(u, 'tiktok.com') &&
         ['vm.tiktok.com', 'vt.tiktok.com', 'www.tiktok.com'].includes(u.hostname) &&

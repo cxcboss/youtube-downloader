@@ -180,7 +180,72 @@ async function resolveTikTok(url, show) {
   throw lastError || Error('TikTok 没有可用视频');
 }
 
+async function processVideo(url, show) {
+  const r = await fetch('https://cxcboss-video-links.1967994768.workers.dev/tracks', {
+    method: 'POST',
+    body: JSON.stringify({ url }),
+    headers: { 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(600000),
+    credentials: 'omit',
+    referrerPolicy: 'no-referrer',
+  });
+  if (r.status === 429) throw Error('请求频繁，请稍后重试');
+  if (!r.ok) {
+    const { error } = await r.json().catch(() => ({}));
+    if (error === 'youtube-login') throw Error('YouTube 要求登录验证');
+    if (error === 'large') throw Error('音视频超过 240 MB');
+    if (error === 'short') throw Error('短链接无法展开');
+    if (error === 'track-access') throw Error('平台未允许读取文件');
+    if (error?.startsWith('bili-')) throw Error('B 站暂未提供可下载的画面和声音');
+    if (error?.startsWith('youtube-')) throw Error('YouTube 暂无公开下载流');
+    throw Error('视频解析暂时不可用');
+  }
+  const { id, sizes, duration } = JSON.parse(r.headers.get('x-tracks') || '{}');
+  if (
+    !Array.isArray(sizes) ||
+    ![1, 2].includes(sizes.length) ||
+    sizes.some((x) => !Number.isSafeInteger(x) || x <= 0) ||
+    !/^[\w-]+$/.test(id)
+  )
+    throw Error('分轨信息无效');
+  const total = sizes.reduce((sum, n) => sum + n, 0);
+  if (total > 240 * 1024 * 1024) throw Error('音视频超过 240 MB');
+  const reader = r.body.getReader(),
+    chunks = [];
+  let seen = 0,
+    percent = -1;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    seen += value.byteLength;
+    if (seen > total) {
+      await reader.cancel();
+      throw Error('文件长度不符');
+    }
+    chunks.push(value);
+    const progress = Math.floor((seen * 100) / total);
+    if (progress !== percent) {
+      percent = progress;
+      show('正在下载 ' + progress + '%');
+    }
+  }
+  if (seen !== total) throw Error('下载不完整');
+  const raw = new Blob(chunks, { type: 'video/mp4' });
+  chunks.length = 0;
+  let output = raw;
+  if (sizes.length === 2) {
+    show('正在合并音视频…');
+    const { mergeTracks } = await import('./probe.js?v=4');
+    output = await mergeTracks(raw.slice(0, sizes[0]), raw.slice(sizes[0]), duration).catch((e) => {
+      throw Error('音视频合并失败');
+    });
+  }
+  return checkedFile(output, new URL(id + '.mp4', location.origin).href, show, duration);
+}
+
 async function prepare(item, show) {
+  if (!backend && ['youtube', 'bilibili'].includes(item.platform)) return processVideo(item.url, show);
+
   if (item.kind === 'direct') return direct(item.url, show);
   const resolve = { x: resolveX, tiktok: resolveTikTok, douyin: resolveDouyin }[item.platform];
   if (resolve) {
@@ -255,16 +320,17 @@ async function direct(url, show) {
     }
   }
 }
-async function checkedFile(blob, url, show) {
+async function checkedFile(blob, url, show, expected = 0) {
   show('正在检查音视频…');
-  const { checkTracks } = await import('./probe.js?v=3');
-  const tracks = await checkTracks(blob).catch(() => null);
+  const { checkTracks } = await import('./probe.js?v=4');
+  const tracks = await checkTracks(blob, expected).catch(() => null);
   if (!tracks?.video) throw Error('视频文件无效');
   if (!tracks.audio) throw Error('视频缺少音轨');
   const href = URL.createObjectURL(blob);
   setTimeout(() => URL.revokeObjectURL(href), 600000);
   return {
     href,
+    size: tracks.width && tracks.height ? tracks.width + '×' + tracks.height : '',
     name: decodeURIComponent(new URL(url).pathname.split('/').pop()).replace(/[\\/]/g, '_'),
   };
 }
@@ -291,6 +357,7 @@ form.addEventListener('submit', async (e) => {
         link.href = file.href;
         link.download = file.name;
         link.textContent = items.length > 1 ? '保存第 ' + (i + 1) + ' 个' : '重新保存';
+        if (file.size) link.textContent += ' · ' + file.size;
         link.rel = 'noreferrer';
         statusLine.replaceChildren(link);
         link.click();

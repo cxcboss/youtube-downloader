@@ -7,6 +7,8 @@ on:
       - ".github/workflows/check.yml"
       - "*.js"
       - "public/**"
+      - "resolver/**"
+      - "probe.mjs"
       - "test/**"
   workflow_dispatch:
 permissions:
@@ -20,7 +22,7 @@ jobs:
       - name: Build runtime
         run: docker build -t video-service .
       - name: Verify synthetic media and API
-        run: docker run --rm -v "$PWD:/suite:ro" -w /suite video-service node --test test/bridge.test.js test/core.test.js test/stream.test.js
+        run: docker run --rm -v "$PWD:/suite:ro" -w /suite video-service node --test test/bridge.test.js test/core.test.js test/stream.test.js test/tracks.test.js
       - name: Check production health
         run: |
           docker run -d --name video -p 127.0.0.1:10000:10000 video-service
